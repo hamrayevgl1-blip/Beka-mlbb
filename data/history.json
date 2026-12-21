@@ -50,5 +50,13 @@
     "patch": "2.2.23",
     "published": true,
     "message_id": 1012
+  },
+  {
+    "date": "2026-12-21",
+    "kind": "item",
+    "topic": "Tough Boots",
+    "score": 10,
+    "published": true,
+    "message_id": 1103
   }
 ]
