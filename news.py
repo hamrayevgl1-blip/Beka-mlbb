@@ -13,6 +13,7 @@ import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -26,7 +27,7 @@ CHANNELS = [c.strip() for c in os.environ.get("NEWS_CHANNELS", "legendsmobile_ru
 STATE = ROOT /"data" / "news.json"
 MIN_IMPORTANCE = int(os.environ.get("NEWS_MIN_IMPORTANCE") or 7)
 MAX_AGE_HOURS = int(os.environ.get("NEWS_MAX_AGE_HOURS") or 72)
-PREVIEW_MINUTES = int(os.environ.get("NEWS_PREVIEW_MINUTES") or 10)
+PREVIEW_MINUTES = int(os.environ.get("NEWS_PREVIEW_MINUTES") or 60)
 # HAVE NEWS rasmlari tagidagi brend chizig'i balandligi (rasm eniga nisbatan)
 BAR_RATIO = 0.125
 
@@ -252,19 +253,26 @@ def build(story: dict, by_id: dict) -> dict:
 
 
 # ---------- 4. Chiqarish ----------
-def approve(item: dict) -> bool:
-    """Admin'ga ko'rsatadi. ⛔ bosilmasa — PREVIEW_MINUTES dan keyin chiqadi."""
-    if not settings.ADMIN_CHAT_ID or PREVIEW_MINUTES <= 0:
-        return True
-    token = str(int(time.time()))
+def _preview(item: dict, end: float) -> tuple[str, int | None]:
+    token = str(time.time_ns())[-12:]
     msg = telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg",
-                              buttons=[[("✅ Hozir chiqarish", f"news_ok:{token}")],
-                                       [("⛔ Chiqarmaslik", f"news_no:{token}")]])
-    telegram.notify_admin(f"📰 Yangilik {PREVIEW_MINUTES} daqiqadan keyin kanalga chiqadi: {item['topic']}")
-    end, offset, result = time.time() + PREVIEW_MINUTES * 60, None, True
+                              buttons=[[("✅ Yoqdi — kanalga tashlash", f"news_ok:{token}")],
+                                       [("🔄 Almashtirish", f"news_re:{token}")],
+                                       [("⛔ Yoqmadi — tashlamaslik", f"news_no:{token}")]])
+    at = datetime.fromtimestamp(end, ZoneInfo(settings.TIMEZONE))
+    telegram.notify_admin(f"📰 {item['topic']}\nHech narsa bosmasangiz, soat {at:%H:%M} da kanalga o'zi chiqadi.")
+    return token, msg.get("message_id")
+
+
+def approve(item: dict, rebuild) -> dict | None:
+    """Admin'ga ko'rsatadi va PREVIEW_MINUTES kutadi. Chiqariladigan postni qaytaradi (None — bekor)."""
+    if not settings.ADMIN_CHAT_ID or PREVIEW_MINUTES <= 0:
+        return item
+    end, offset, result, regens = time.time() + PREVIEW_MINUTES * 60, None, item, 0
+    token, msg_id = _preview(item, end)
     while time.time() < end:
         try:
-            updates = telegram.get_updates(offset, timeout=25)
+            updates = telegram.get_updates(offset, timeout=max(1, min(25, int(end - time.time()))))
         except RuntimeError as e:
             log.warning("getUpdates: %s", e)
             time.sleep(10)
@@ -279,10 +287,25 @@ def approve(item: dict) -> bool:
             if tok == token and str(cb.get("from", {}).get("id")) == str(settings.ADMIN_CHAT_ID):
                 action = name
                 telegram.answer_callback(cb["id"], "Qabul qilindi")
-        if action:
-            result = action == "news_ok"
+        if action == "news_ok":
             break
-    telegram.remove_buttons(settings.ADMIN_CHAT_ID, msg.get("message_id"))
+        if action == "news_no":
+            result = None
+            break
+        if action == "news_re":
+            if regens >= 3:
+                telegram.notify_admin("Almashtirish 3 martadan oshmaydi.")
+                continue
+            regens += 1
+            telegram.remove_buttons(settings.ADMIN_CHAT_ID, msg_id)
+            try:
+                result = rebuild()
+            except Exception as e:
+                log.warning("Qayta tayyorlanmadi: %s", e)
+                telegram.notify_admin("❌ Yangi variant tayyorlanmadi, avvalgisi qoladi.")
+            end = max(end, time.time() + 20 * 60)  # yangi variantni ko'rishga vaqt
+            token, msg_id = _preview(result, end)
+    telegram.remove_buttons(settings.ADMIN_CHAT_ID, msg_id)
     return result
 
 
@@ -336,12 +359,13 @@ def main() -> None:
             telegram.notify_admin(f"🧪 Sinov (kanalga chiqmaydi): {item['topic']}")
             telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg")
             continue
-        ok = approve(item)
+        item = approve(item, lambda: build(story, by_id))
+        ok = item is not None
         if ok:
             telegram.send_photo(settings.CHANNEL_ID, item["image"], item["html"], filename="news.jpg")
             state["published"].append({"date": f"{datetime.now():%Y-%m-%d}", "topic": item["topic"]})
-        telegram.notify_admin(("✅ Yangilik chiqdi: " if ok else "⛔ Bekor qilindi: ") + item["topic"])
-        state["seen"] += item["ids"]
+        telegram.notify_admin(("✅ Yangilik chiqdi: " if ok else "⛔ Bekor qilindi: ") + story["topic"])
+        state["seen"] += story["ids"]
 
     if not args.dry_run:
         # tanlanmaganlar qayta tekshirilmaydi; navbatda qolgan katta yangiliklar keyingi safar chiqadi

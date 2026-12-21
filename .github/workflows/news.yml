@@ -1,8 +1,11 @@
-# MLBB yangiliklari. Vaqtlar UTC (Toshkent = UTC+5): 10:00, 14:00, 17:00, 23:00.
+# MLBB yangiliklari. Toshkent vaqti (UTC+5) bilan 10:07, 14:07, 17:07, 22:07 da tekshiradi.
+# Katta yangilik bo'lsa botga yuboradi va 1 soat kutadi, javob bo'lmasa kanalga chiqaradi.
 # 19:30–21:10 oralig'i bo'sh — u payt kunlik postlar ishlaydi.
 name: MLBB news
 
 on:
+  schedule:
+    - cron: "7 5,9,12,17 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -24,7 +27,7 @@ concurrency:
 jobs:
   news:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
