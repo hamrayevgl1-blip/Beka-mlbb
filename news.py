@@ -115,6 +115,20 @@ Qoidalar:
 - Birorta ham kirill harfi bo'lmasin (алмаз = olmos). Konkurs, sovg'a tarqatish va do'kon reklamasi haqida YOZMA.
 - Faqat <b>, <i>, <u>, <blockquote> teglari. Havola, @username, kanal nomi, reklama, imzo YOZMA.
 
+Ohang — tarjima emas, o'zbek o'yinchi do'stiga gapirib berayotgandek. Ruscha gap qurilishini ko'chirma,
+rasmiy so'zlar ("taqdim etildi", "etib belgilangan", "namoyish etildi") ishlatma. Kanal egasi ma'qullagan namuna
+(faqat ohangini ol, faktlarini emas):
+<namuna>
+🔥 <b>M8 keldi, sovg'alari ham tayyor!</b>
+
+Jahon chempionati munosabati bilan o'yinda katta eventlar boshlanadi. M8 skini <b>1-yanvarda</b> chiqadi.
+
+Eng zo'ri, battle pass'da bepul sovg'alar ham bor. Vazifalarni bajarib 45-levelga chiqsangiz, skin sizniki
+bo'ladi, bir tiyin ham to'lamaysiz.
+
+<blockquote>Xullas, vazifalarni yig'ib qo'ymang)</blockquote>
+</namuna>
+
 Rasm tanlash (rasmlar tartib raqami 0 dan):
 - Yangilikka mos va boshqa kanal nomi, havolasi, @username, donat reklamasi YO'Q rasmni tanla; matnsiz rasmiy art eng yaxshi.
 - Rasmning yagona brendi pastidagi "HAVE NEWS / SEARCH" chizig'i bo'lsa — uni tanlasa bo'ladi, "bottom_bar": true yoz
