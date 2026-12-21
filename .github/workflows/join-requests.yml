@@ -1,0 +1,38 @@
+# Kanalga kirish so'rovlarini uzluksiz qabul qilish (vaqtincha, telefonga ko'chirilguncha).
+# Har ish ~5 soat 40 daqiqa eshitadi, so'ng keyingisini o'zi ishga tushiradi; cron — zaxira.
+name: Join requests
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: join-requests
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Sorovlarni qabul qilish
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_SECONDS: "20400"
+        run: python -u join.py
+      - name: Keyingisini ishga tushirish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run join-requests.yml -R "$GITHUB_REPOSITORY"
