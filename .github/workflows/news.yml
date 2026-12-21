@@ -9,6 +9,10 @@ on:
         description: "Faqat admin'ga namuna"
         type: boolean
         default: true
+      send:
+        description: "outbox dagi tayyor post nomi (masalan news_0)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -34,8 +38,11 @@ jobs:
           CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
           DRY_RUN: ${{ inputs.dry_run }}
+          SEND: ${{ inputs.send }}
         run: |
-          if [ "$DRY_RUN" = "true" ]; then
+          if [ -n "$SEND" ]; then
+            python news.py --send "$SEND"
+          elif [ "$DRY_RUN" = "true" ]; then
             python news.py --dry-run --max 3
           else
             python news.py

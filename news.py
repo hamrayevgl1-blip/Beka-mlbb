@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from clients import card, gemini, telegram
+from clients import card, gemini, poster, telegram
 from config import ROOT, settings
 from main import handle_join_request
 
@@ -171,7 +171,6 @@ def _title_card(title: str) -> bytes:
     center("MLBB YANGILIK", 190, font(44), (255, 214, 120))
     for i, line in enumerate(lines[:4]):
         center(line, 430 + i * 100, big, (255, 255, 255))
-    center("BekaMLBB", 940, font(40), (190, 180, 230))
     out = io.BytesIO()
     canvas.convert("RGB").save(out, "JPEG", quality=92)
     return out.getvalue()
@@ -229,8 +228,9 @@ def build(story: dict, by_id: dict) -> dict:
         if verdict.get("branded", True):
             log.info("Rasmda begona brend qoldi — kartochka chiziladi")
             image = None
+    image = poster.localize(image) if image else _title_card(str(post.get("title") or story["topic"]))
     return {"topic": story["topic"], "ids": [p["id"] for p in sources],
-            "html": f"{body}\n\n{sign}", "image": image or _title_card(str(post.get("title") or story["topic"]))}
+            "html": f"{body}\n\n{sign}", "image": poster.brand(image)}
 
 
 # ---------- 4. Chiqarish ----------
@@ -273,10 +273,21 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--max", type=int, default=1, help="bir ishga tushishda nechta post")
+    parser.add_argument("--send", metavar="NOM", help="outbox/NOM.* dagi tayyor postni kanalga chiqarish")
     args = parser.parse_args()
     settings.require("GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "CHANNEL_ID", "ADMIN_CHAT_ID")
 
     state = load_state()
+    if args.send:  # ko'rib tasdiqlangan post aynan o'zi chiqadi
+        base = ROOT / "outbox" / args.send
+        meta = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
+        telegram.send_photo(settings.CHANNEL_ID, base.with_suffix(".jpg").read_bytes(),
+                            base.with_suffix(".html").read_text(encoding="utf-8"), filename="news.jpg")
+        state["published"].append({"date": f"{datetime.now():%Y-%m-%d}", "topic": meta["topic"]})
+        state["seen"] += meta["ids"]
+        save_state(state)
+        telegram.notify_admin("✅ Yangilik chiqdi: " + meta["topic"])
+        return
     posts = []
     for channel in CHANNELS:
         try:
@@ -302,6 +313,8 @@ def main() -> None:
             name = f"news_{stories.index(story)}"
             (out / f"{name}.jpg").write_bytes(item["image"])
             (out / f"{name}.html").write_text(item["html"], encoding="utf-8")
+            (out / f"{name}.json").write_text(json.dumps({"topic": item["topic"], "ids": item["ids"]},
+                                                         ensure_ascii=False), encoding="utf-8")
             telegram.notify_admin(f"🧪 Sinov (kanalga chiqmaydi): {item['topic']}")
             telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg")
             continue
