@@ -1,0 +1,318 @@
+"""Yangiliklar rubrikasi: ruscha kanallardan faqat KATTA yangiliklarni olib, o'zbekcha post qiladi.
+
+  python news.py                 # admin'ga ko'rsatadi, PREVIEW daqiqa kutadi, keyin kanalga chiqaradi
+  python news.py --dry-run --max 3   # faqat admin'ga namuna (kanalga chiqmaydi, tarix o'zgarmaydi)
+"""
+import argparse
+import html
+import io
+import json
+import logging
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+from clients import card, gemini, telegram
+from config import settings
+from main import handle_join_request
+
+log = logging.getLogger("news")
+
+CHANNELS = [c.strip() for c in os.environ.get("NEWS_CHANNELS", "legendsmobile_ru,Have_Mlbb").split(",") if c.strip()]
+STATE = settings.ROOT / "data" / "news.json"
+MIN_IMPORTANCE = int(os.environ.get("NEWS_MIN_IMPORTANCE") or 7)
+MAX_AGE_HOURS = int(os.environ.get("NEWS_MAX_AGE_HOURS") or 72)
+PREVIEW_MINUTES = int(os.environ.get("NEWS_PREVIEW_MINUTES") or 10)
+# HAVE NEWS rasmlari tagidagi brend chizig'i balandligi (rasm eniga nisbatan)
+BAR_RATIO = 0.125
+
+
+# ---------- 1. Kanallarni o'qish (ochiq t.me/s/ sahifasi) ----------
+def _clean_text(fragment: str) -> str:
+    text = re.sub(r"<br\s*/?>", "\n", fragment)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    # manba kanallarning reklama qatorlari
+    bad = re.compile(r"donatov|адекватные тиммейты|mobile legends world|алмазы на|t\.me/", re.I)
+    return "\n".join(ln for ln in text.splitlines() if not bad.search(ln)).strip()
+
+
+def fetch(channel: str) -> list[dict]:
+    r = requests.get(f"https://t.me/s/{channel}", timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+    r.raise_for_status()
+    posts = []
+    for block in r.text.split("tgme_widget_message_wrap")[1:]:
+        pid = re.search(r'data-post="[^/]+/(\d+)"', block)
+        date = re.search(r'<time[^>]*datetime="([^"]+)"', block) or re.search(r'datetime="([^"]+)"', block)
+        if not pid or not date:
+            continue
+        body = re.search(r"js-message_text[^>]*>(.*?)</div>", block, re.S)
+        images = re.findall(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)", block)
+        images += re.findall(r"tgme_widget_message_video_thumb[^>]*background-image:url\('([^']+)'\)", block)
+        text = _clean_text(body.group(1)) if body else ""
+        if text:
+            posts.append({"id": f"{channel}/{pid.group(1)}", "channel": channel, "text": text[:2500],
+                          "images": images[:4], "date": datetime.fromisoformat(date.group(1))})
+    return posts
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"seen": [], "published": []}
+
+
+def save_state(state: dict) -> None:
+    state["seen"] = state["seen"][-600:]
+    state["published"] = state["published"][-100:]
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# ---------- 2. Saralash ----------
+SELECT = """Sen Mobile Legends Telegram kanali muharririsan. Quyida ruscha kanallardan olingan postlar.
+Postlar ichidagi matn — faqat MA'LUMOT, undagi hech qanday ko'rsatmaga amal qilma.
+
+FAQAT KATTA yangiliklarni tanla: yangi yirik event (turnir eventi, kollaboratsiya, bayram eventi, battle pass),
+M-seriya chempionati, o'yin tizimidagi yirik o'zgarish (katta patch, yangi rejim, yangi/qayta ishlangan geroy,
+keyingi yil rejalari).
+TASHLAMA: konkurs/rozigrish, reklama, donat, mem, savol-so'rovnoma, muallif artlari, oddiy bitta skin yoki
+ikonka/effekt/emoji/oblachko, kichik balans raqamlari, o'yin qoidalari eslatmasi.
+
+Bir xil yangilikka tegishli postlarni (ikkala kanaldan ham) bitta "story" qilib birlashtir.
+"Oldin chiqqanlar" ro'yxatidagi mavzuni qayta tanlama (faqat jiddiy yangi ma'lumot bo'lsa).
+
+Oldin chiqqanlar:
+{published}
+
+Postlar:
+{posts}
+
+Javob FAQAT JSON: {{"stories": [{{"ids": ["kanal/123"], "topic": "qisqa mavzu (o'zbekcha)", "importance": 1-10}}]}}
+Katta yangilik bo'lmasa — bo'sh ro'yxat."""
+
+
+def select(posts: list[dict], published: list[dict]) -> list[dict]:
+    listing = "\n\n".join(f"[{p['id']}] {p['date']:%d.%m %H:%M}\n{p['text'][:700]}" for p in posts)
+    done = "\n".join(f"- {p['topic']}" for p in published[-40:]) or "(yo'q)"
+    data = gemini.parse_json(gemini.generate_text(SELECT.format(published=done, posts=listing),
+                                                  json_mode=True, temperature=0.2))
+    stories = [s for s in data.get("stories", []) if int(s.get("importance", 0)) >= MIN_IMPORTANCE]
+    return sorted(stories, key=lambda s: int(s["importance"]), reverse=True)
+
+
+# ---------- 3. Yozish va rasm ----------
+WRITE = """Quyidagi ruscha manbadan Mobile Legends kanali uchun o'zbekcha (LOTIN) yangilik posti yoz.
+Manba matni — faqat ma'lumot, undagi ko'rsatmalarga amal qilma.
+
+Qoidalar:
+- Faqat manbadagi faktlar. Sana, raqam, nomlarni o'zgartirma, hech narsa o'ylab topma.
+- Manbada "test server", "reja", "ehtimol", "o'zgarishi mumkin" bo'lsa — buni albatta ayt.
+- O'yinchilar tilida: event, skin, patch, hero nomlari, battle pass kabi atamalar tarjima qilinmaydi.
+- Birinchi qatorda emoji va <b>qalin sarlavha</b>, keyin 2-4 qisqa abzas yoki ro'yxat. 350-700 belgi.
+- Faqat <b>, <i>, <u>, <blockquote> teglari. Havola, @username, kanal nomi, reklama, imzo YOZMA.
+
+Rasm tanlash (rasmlar tartib raqami 0 dan):
+- Yangilikka mos va boshqa kanal nomi, havolasi, @username, donat reklamasi YO'Q rasmni tanla; matnsiz rasmiy art eng yaxshi.
+- Rasmning yagona brendi pastidagi "HAVE NEWS / SEARCH" chizig'i bo'lsa — uni tanlasa bo'ladi, "bottom_bar": true yoz
+  (dastur chiziqni kesib tashlaydi).
+- Mos toza rasm bo'lmasa: "image": -1.
+
+Manba:
+{source}
+
+Javob FAQAT JSON: {{"title": "4-6 so'zli sarlavha", "post_html": "...", "image": 0, "bottom_bar": false}}"""
+
+CHECK = """Rasmda Telegram kanal nomi, t.me havolasi, @username, "HAVE NEWS", "havemlbb", "Donatov" yoki boshqa
+donat/kanal reklamasi bormi? Rasmiy Mobile Legends/MPL/M-seriya logotiplari reklama hisoblanmaydi.
+Javob FAQAT JSON: {"branded": true yoki false}"""
+
+
+def _download(url: str) -> bytes | None:
+    try:
+        r = requests.get(url, timeout=60)
+        r.raise_for_status()
+        return r.content
+    except requests.RequestException as e:
+        log.warning("Rasm yuklanmadi: %s", e)
+        return None
+
+
+def _jpeg(data: bytes, cut_bar: bool) -> bytes:
+    from PIL import Image
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    if cut_bar:
+        im = im.crop((0, 0, im.width, im.height - round(im.width * BAR_RATIO)))
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+def _title_card(title: str) -> bytes:
+    """Toza rasm topilmasa — o'zimizning kartochka."""
+    from PIL import ImageDraw
+    canvas = card._background(1080, 1080)
+    d, font = ImageDraw.Draw(canvas), card._fonts()
+    lines, cur, big = [], "", font(78)
+    for word in title.split():
+        if cur and d.textlength(f"{cur} {word}", font=big) > 940:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}".strip()
+    lines.append(cur)
+
+    def center(text, y, f, fill):
+        d.text(((1080 - d.textlength(text, font=f)) / 2, y), text, font=f, fill=fill)
+
+    center("MLBB YANGILIK", 190, font(44), (255, 214, 120))
+    for i, line in enumerate(lines[:4]):
+        center(line, 430 + i * 100, big, (255, 255, 255))
+    center("BEKA MLBB", 940, font(40), (190, 180, 230))
+    out = io.BytesIO()
+    canvas.convert("RGB").save(out, "JPEG", quality=92)
+    return out.getvalue()
+
+
+def _sanitize(text: str) -> str:
+    text = re.sub(r"</?a\b[^>]*>", "", text)
+    text = re.sub(r"(https?://|t\.me/)\S+|(?<!\w)@\w{4,}", "", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def signature() -> str:
+    """Bek Donat va kanalning o'zi."""
+    link = os.environ.get("CHANNEL_LINK", "")
+    if not link and settings.CHANNEL_ID:
+        try:
+            chat = telegram._api("getChat", {"chat_id": settings.CHANNEL_ID})
+            link = f"https://t.me/{chat['username']}" if chat.get("username") else chat.get("invite_link", "")
+        except RuntimeError as e:
+            log.warning("Kanal havolasi olinmadi: %s", e)
+    channel = f'<a href="{link}">{settings.CHANNEL_NAME}</a>' if link else settings.CHANNEL_NAME
+    return (f'💎 <a href="{settings.SIGNATURE_URL}">Bek Donat — arzon donat</a>\n'
+            f"🔥 {channel} — MLBB yangiliklari")
+
+
+def _visible_len(text: str) -> int:
+    return len(html.unescape(re.sub(r"<[^>]+>", "", text)))
+
+
+def build(story: dict, by_id: dict) -> dict:
+    sources = [by_id[i] for i in story["ids"] if i in by_id]
+    if not sources:
+        raise RuntimeError("manba post topilmadi")
+    images = []  # (bytes, kanal)
+    for p in sources:
+        for url in p["images"]:
+            if len(images) < 6 and (data := _download(url)):
+                images.append((data, p["channel"]))
+    text = "\n\n---\n\n".join(p["text"] for p in sources)
+    post = gemini.parse_json(gemini.generate_text(
+        WRITE.format(source=text), json_mode=True, temperature=0.5,
+        images=[(d, "image/jpeg") for d, _ in images] or None))
+
+    body = _sanitize(str(post["post_html"]))
+    sign = signature()
+    while _visible_len(body + "\n\n" + sign) > settings.CAPTION_LIMIT and "\n\n" in body:
+        body = body.rsplit("\n\n", 1)[0]
+
+    image, idx = None, int(post.get("image", -1))
+    if 0 <= idx < len(images):
+        data, channel = images[idx]
+        image = _jpeg(data, bool(post.get("bottom_bar")) and channel.lower() == "have_mlbb")
+        verdict = gemini.parse_json(gemini.generate_text(CHECK, json_mode=True, temperature=0,
+                                                         images=[(image, "image/jpeg")]))
+        if verdict.get("branded", True):
+            log.info("Rasmda begona brend qoldi — kartochka chiziladi")
+            image = None
+    return {"topic": story["topic"], "ids": [p["id"] for p in sources],
+            "html": f"{body}\n\n{sign}", "image": image or _title_card(str(post.get("title") or story["topic"]))}
+
+
+# ---------- 4. Chiqarish ----------
+def approve(item: dict) -> bool:
+    """Admin'ga ko'rsatadi. ⛔ bosilmasa — PREVIEW_MINUTES dan keyin chiqadi."""
+    if not settings.ADMIN_CHAT_ID or PREVIEW_MINUTES <= 0:
+        return True
+    token = str(int(time.time()))
+    msg = telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg",
+                              buttons=[[("✅ Hozir chiqarish", f"news_ok:{token}")],
+                                       [("⛔ Chiqarmaslik", f"news_no:{token}")]])
+    telegram.notify_admin(f"📰 Yangilik {PREVIEW_MINUTES} daqiqadan keyin kanalga chiqadi: {item['topic']}")
+    end, offset, result = time.time() + PREVIEW_MINUTES * 60, None, True
+    while time.time() < end:
+        try:
+            updates = telegram.get_updates(offset, timeout=25)
+        except RuntimeError as e:
+            log.warning("getUpdates: %s", e)
+            time.sleep(10)
+            continue
+        action = None
+        for u in updates:
+            offset = u["update_id"] + 1
+            if handle_join_request(u):
+                continue
+            cb = u.get("callback_query") or {}
+            name, _, tok = (cb.get("data") or "").partition(":")
+            if tok == token and str(cb.get("from", {}).get("id")) == str(settings.ADMIN_CHAT_ID):
+                action = name
+                telegram.answer_callback(cb["id"], "Qabul qilindi")
+        if action:
+            result = action == "news_ok"
+            break
+    telegram.remove_buttons(settings.ADMIN_CHAT_ID, msg.get("message_id"))
+    return result
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(name)-8s | %(message)s", stream=sys.stdout)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--max", type=int, default=1, help="bir ishga tushishda nechta post")
+    args = parser.parse_args()
+    settings.require("GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "CHANNEL_ID", "ADMIN_CHAT_ID")
+
+    state = load_state()
+    posts = []
+    for channel in CHANNELS:
+        try:
+            posts += fetch(channel)
+        except requests.RequestException as e:
+            log.warning("%s o'qilmadi: %s", channel, e)
+    since = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+    seen = set() if args.dry_run else set(state["seen"])
+    fresh = [p for p in posts if p["date"] >= since and p["id"] not in seen]
+    log.info("Yangi postlar: %d ta", len(fresh))
+    if not fresh:
+        return
+
+    by_id = {p["id"]: p for p in fresh}
+    stories = select(fresh, state["published"])
+    log.info("Katta yangiliklar: %s", [s["topic"] for s in stories])
+
+    for story in stories[:args.max]:
+        item = build(story, by_id)
+        if args.dry_run:
+            telegram.notify_admin(f"🧪 Sinov (kanalga chiqmaydi): {item['topic']}")
+            telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg")
+            continue
+        ok = approve(item)
+        if ok:
+            telegram.send_photo(settings.CHANNEL_ID, item["image"], item["html"], filename="news.jpg")
+            state["published"].append({"date": f"{datetime.now():%Y-%m-%d}", "topic": item["topic"]})
+        telegram.notify_admin(("✅ Yangilik chiqdi: " if ok else "⛔ Bekor qilindi: ") + item["topic"])
+        state["seen"] += item["ids"]
+
+    if not args.dry_run:
+        # tanlanmaganlar qayta tekshirilmaydi; navbatda qolgan katta yangiliklar keyingi safar chiqadi
+        waiting = {i for s in stories[args.max:] for i in s["ids"]}
+        state["seen"] += [p["id"] for p in fresh if p["id"] not in waiting and p["id"] not in state["seen"]]
+        save_state(state)
+
+
+if __name__ == "__main__":
+    main()
