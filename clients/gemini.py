@@ -62,6 +62,11 @@ def _call_text(body: dict, search: bool = False) -> dict:
             log.warning("%s kunlik limiti tugadi — keyingi modelga o'tilmoqda", model)
             _exhausted.add(model)
             last = e
+        except RuntimeError as e:   # 503 (band) va boshqa xatolar — keyingi modelni sinash
+            if search:
+                raise
+            log.warning("%s ishlamadi (%s) — keyingi modelga o'tilmoqda", model, str(e)[:80])
+            last = e
     raise last or QuotaError("Barcha Gemini modellarining bugungi limiti tugadi")
 
 
