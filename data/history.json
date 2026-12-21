@@ -216,6 +216,38 @@
         "manual":  true
     },
     {
+        "date":  "2026-12-20",
+        "kind":  "item",
+        "topic":  "Enchanted Talisman",
+        "score":  10,
+        "published":  true,
+        "manual":  true
+    },
+    {
+        "date":  "2026-12-20",
+        "kind":  "item",
+        "topic":  "Clock of Destiny",
+        "score":  10,
+        "published":  true,
+        "manual":  true
+    },
+    {
+        "date":  "2026-12-20",
+        "kind":  "item",
+        "topic":  "Lightning Truncheon",
+        "score":  10,
+        "published":  true,
+        "manual":  true
+    },
+    {
+        "date":  "2026-12-20",
+        "kind":  "item",
+        "topic":  "Concentrated Energy",
+        "score":  10,
+        "published":  true,
+        "manual":  true
+    },
+    {
         "date":  "2026-11-12",
         "kind":  "stat",
         "topic":  "Meta 2.2.23",
