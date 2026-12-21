@@ -13,7 +13,9 @@ BRAND = "BekaMLBB   •   Donat: @BekDonatbot"
 FIND = """Bu Mobile Legends afishasi. Undagi KATTA sarlavha yozuvlarini top (logotip, kichik matn,
 o'yin interfeysi va skrinshot matnlari kerak emas). Har bir qator uchun alohida blok:
 box — [ymin, xmin, ymax, xmax] 0..1000 shkalada, yozuvni to'liq qamrasin;
-uz — o'zbekcha (lotin) tarjimasi, BOSH HARFLARDA; event, skin, battle pass, M8 kabi atamalar qoladi;
+uz — yozuvning O'ZBEKCHA (lotin) tarjimasi, BOSH HARFLARDA. Inglizcha jumlani o'zicha qaytarma!
+Misollar: "WORLD CHAMPIONSHIP" -> "JAHON CHEMPIONATI", "EVENTS PREVIEW" -> "EVENTLAR PREVYUSI",
+"NEW SEASON" -> "YANGI MAVSUM", "COMING SOON" -> "TEZ KUNDA". Faqat M8, event, skin, battle pass va nomlar qoladi;
 plain — yozuv ortidagi fon to'q va deyarli bir tekis bo'lsa true (qahramon/effekt ustida bo'lsa false).
 Javob FAQAT JSON: {"blocks": [{"box": [0,0,0,0], "uz": "...", "plain": true}]}"""
 

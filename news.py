@@ -53,7 +53,7 @@ def fetch(channel: str) -> list[dict]:
         images = re.findall(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)", block)
         images += re.findall(r"tgme_widget_message_video_thumb[^>]*background-image:url\('([^']+)'\)", block)
         text = _clean_text(body.group(1)) if body else ""
-        if text:
+        if text and not re.search(r"розыгр|раздач|конкурс|участвовать|победител|donatov", text, re.I):
             posts.append({"id": f"{channel}/{pid.group(1)}", "channel": channel, "text": text[:2500],
                           "images": images[:4], "date": datetime.fromisoformat(date.group(1))})
     return posts
@@ -113,6 +113,7 @@ Qoidalar:
 - Manbada "test server", "reja", "ehtimol", "o'zgarishi mumkin" bo'lsa — buni albatta ayt.
 - O'yinchilar tilida: event, skin, patch, hero nomlari, battle pass kabi atamalar tarjima qilinmaydi.
 - Birinchi qatorda emoji va <b>qalin sarlavha</b>, keyin 2-4 qisqa abzas yoki ro'yxat. 350-700 belgi.
+- Birorta ham kirill harfi bo'lmasin (алмаз = olmos). Konkurs, sovg'a tarqatish va do'kon reklamasi haqida YOZMA.
 - Faqat <b>, <i>, <u>, <blockquote> teglari. Havola, @username, kanal nomi, reklama, imzo YOZMA.
 
 Rasm tanlash (rasmlar tartib raqami 0 dan):
@@ -215,6 +216,10 @@ def build(story: dict, by_id: dict) -> dict:
         images=[(d, "image/jpeg") for d, _ in images] or None))
 
     body = _sanitize(str(post["post_html"]))
+    if re.search(r"[а-яё]", body, re.I):
+        body = _sanitize(gemini.generate_text(
+            "Bu postdagi ruscha/kirill so'zlarni o'zbekchaga (lotin) o'gir, boshqa hech narsani o'zgartirma. "
+            "Faqat post matnini qaytar:\n\n" + body, temperature=0))
     sign = signature()
     while _visible_len(body + "\n\n" + sign) > settings.CAPTION_LIMIT and "\n\n" in body:
         body = body.rsplit("\n\n", 1)[0]
