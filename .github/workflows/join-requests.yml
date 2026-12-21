@@ -1,0 +1,30 @@
+# Kanalga kirish so'rovlarini avtomatik qabul qilish (har 10 daqiqada)
+# 19:30–21:10 (Toshkent) oralig'ida ishlamaydi — u paytda post jarayoni so'rovlarni o'zi qabul qiladi.
+# Eslatma: tez-tez ishga tushgani uchun repozitoriya PUBLIC bo'lsa bepul (private'da oylik limit tez tugaydi).
+name: Join requests
+
+on:
+  schedule:
+    - cron: "*/10 0-13,17-23 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: join-requests
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: So'rovlarni qabul qilish
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          GEMINI_API_KEY: none
+        run: python main.py --approve 1

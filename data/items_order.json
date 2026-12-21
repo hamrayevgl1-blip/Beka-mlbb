@@ -1,0 +1,24 @@
+{
+  "_izoh": "Kun predmeti darslari shu tartibda chiqadi (botinkadan boshlab, oddiydan murakkabga). Tartibni o'zgartirish, predmet qo'shish yoki o'chirish mumkin. Tugagach, tizim yangi mavzularni o'zi qidiradi.",
+  "groups": [
+    {"category": "Movement — botinkalar",
+     "items": ["Boots", "Warrior Boots", "Tough Boots", "Magic Shoes", "Arcane Boots",
+               "Swift Boots", "Rapid Boots", "Demon Shoes"]},
+    {"category": "Attack — fizik hujum",
+     "items": ["Blade of the Heptaseas", "Hunter Strike", "Endless Battle", "Bloodlust Axe",
+               "War Axe", "Rose Gold Meteor", "Haas's Claws", "Corrosion Scythe",
+               "Demon Hunter Sword", "Golden Staff", "Berserker's Fury", "Scarlet Phantom",
+               "Windtalker", "Great Dragon Spear", "Sea Halberd", "Malefic Roar",
+               "Blade of Despair", "Wind of Nature", "Malefic Gun"]},
+    {"category": "Magic — sehrli hujum",
+     "items": ["Enchanted Talisman", "Clock of Destiny", "Lightning Truncheon",
+               "Concentrated Energy", "Glowing Wand", "Ice Queen Wand", "Genius Wand",
+               "Holy Crystal", "Divine Glaive", "Blood Wings", "Calamity Reaper",
+               "Feather of Heaven", "Starlium Scythe", "Winter Crown", "Fleeting Time",
+               "Necklace of Durance"]},
+    {"category": "Defense — himoya",
+     "items": ["Cursed Helmet", "Dominance Ice", "Antique Cuirass", "Athena's Shield",
+               "Radiant Armor", "Thunder Belt", "Brute Force Breastplate", "Blade Armor",
+               "Oracle", "Guardian Helmet", "Queen's Wings", "Twilight Armor", "Immortality"]}
+  ]
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "date": "2026-11-12",
+    "kind": "item",
+    "topic": "Boots",
+    "score": 8,
+    "published": true,
+    "message_id": 1006,
+    "manual": true
+  },
+  {
+    "date": "2026-11-12",
+    "kind": "stat",
+    "topic": "Meta 2.2.23",
+    "score": 10,
+    "published": true,
+    "message_id": 1008,
+    "manual": true
+  },
+  {
+    "date": "2026-11-12",
+    "kind": "event",
+    "topic": "Kagura Legend token 1-faza",
+    "published": true,
+    "manual": true,
+    "message_id": 1009
+  },
+  {
+    "date": "2026-11-12",
+    "kind": "event",
+    "topic": "Meta ",
+    "score": 10,
+    "published": true,
+    "message_id": 1010,
+    "manual": true
+  },
+  {
+    "date": "2026-11-12",
+    "kind": "item",
+    "topic": "Warrior Boots",
+    "score": 10,
+    "published": true,
+    "message_id": 1011
+  },
+  {
+    "date": "2026-11-12",
+    "kind": "meta",
+    "topic": "Meta 2.2.23",
+    "score": 10,
+    "patch": "2.2.23",
+    "published": true,
+    "message_id": 1012
+  }
+]
