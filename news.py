@@ -51,7 +51,6 @@ def fetch(channel: str) -> list[dict]:
             continue
         body = re.search(r"js-message_text[^>]*>(.*?)</div>", block, re.S)
         images = re.findall(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)", block)
-        images += re.findall(r"tgme_widget_message_video_thumb[^>]*background-image:url\('([^']+)'\)", block)
         text = _clean_text(body.group(1)) if body else ""
         if text and not re.search(r"розыгр|раздач|конкурс|участвовать|победител|donatov", text, re.I):
             posts.append({"id": f"{channel}/{pid.group(1)}", "channel": channel, "text": text[:2500],
