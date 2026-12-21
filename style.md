@@ -1,4 +1,4 @@
-# Beka MLBB — kanal uslubi
+﻿# Beka MLBB — kanal uslubi
 
 > 2-agent (yozuvchi) va 5-agent (sifat nazorati) postlarni shu qoidalar bo'yicha yozadi va tekshiradi.
 
@@ -45,8 +45,8 @@ Uning 460+ postini tahlil qilib chiqarilgan qoidalar. Maqsad — o'sha ovoz, lek
 
 ## Format: Kun predmeti
 Ketma-ket darslar seriyasi (botinkadan boshlab, oddiydan murakkabga). Yangi o'yinchi ham tushunsin.
-1. Keskin birinchi jumla + <b>Predmet nomi</b>. Kerak bo'lsa oldingi darsga bir jumlada bog'lan.
-2. Bu predmet nima beradi — 1 abzas, sodda tilda (beginner_note dan foydalan).
+1. Keskin birinchi jumla + <b>Predmet nomi</b>. Dars raqamini ('N-dars') va oldingi darslarga havolani YOZMA — shunchaki predmetning o'zi haqida.
+2. Bu predmet nima beradi, passiv/aktiv xususiyati qanday ishlaydi — yaxshilab, tushunarli tilda tushuntir (1–2 abzas, beginner_note dan foydalan; umumiy uzunlik 1024 belgidan oshmasin).
 3. Raqamlar — qisqa ro'yxat: narx va 2–3 asosiy stat (faqat 1-agent faktlaridan).
 4. Kimga olish kerak — bir jumlada, 3–4 geroy.
 5. Muallif maslahati: "Lekin…" bilan burilish — qachon olish, qachon olmaslik.

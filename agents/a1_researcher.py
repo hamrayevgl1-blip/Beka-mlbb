@@ -1,4 +1,4 @@
-"""1-agent: kun predmeti uchun ma'lumot yig'adi.
+﻿"""1-agent: kun predmeti uchun ma'lumot yig'adi.
 
 Asosiy yo'l — darslar ketma-ketligi (data/items_order.json): botinkadan boshlab navbatdagi predmet,
 faktlar MLBB Wiki + mlbbhub.com dan. Ro'yxat tugasa — rubrika bo'yicha yangi mavzu qidiradi.
@@ -168,7 +168,7 @@ def lesson(item: str, category: str, number: int, previous: list[str], today: st
     topic["name"] = item
     topic["lesson"] = {"number": number, "category": category, "previous_lessons": previous,
                        "series": "Kun predmeti — botinkadan boshlab, oddiydan murakkabga"}
-    return {"rubric": f"Kun predmeti — {number}-dars", "patch": "", "topic": topic, "sources": sources,
+    return {"rubric": "Kun predmeti", "patch": "", "topic": topic, "sources": sources,
             "alternatives": []}
 
 
