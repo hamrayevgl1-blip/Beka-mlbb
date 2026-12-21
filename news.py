@@ -17,13 +17,13 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from clients import card, gemini, telegram
-from config import settings
+from config import ROOT, settings
 from main import handle_join_request
 
 log = logging.getLogger("news")
 
 CHANNELS = [c.strip() for c in os.environ.get("NEWS_CHANNELS", "legendsmobile_ru,Have_Mlbb").split(",") if c.strip()]
-STATE = settings.ROOT / "data" / "news.json"
+STATE = ROOT /"data" / "news.json"
 MIN_IMPORTANCE = int(os.environ.get("NEWS_MIN_IMPORTANCE") or 7)
 MAX_AGE_HOURS = int(os.environ.get("NEWS_MAX_AGE_HOURS") or 72)
 PREVIEW_MINUTES = int(os.environ.get("NEWS_PREVIEW_MINUTES") or 10)
