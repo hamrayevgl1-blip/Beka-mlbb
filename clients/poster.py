@@ -57,6 +57,9 @@ def _replace(im: Image.Image, blocks: list[dict]) -> Image.Image | None:
         y0, x0, y1, x1 = (int(v) for v in b["box"])
         x0, x1 = x0 * im.width // 1000, x1 * im.width // 1000
         y0, y1 = y0 * im.height // 1000, y1 * im.height // 1000
+        if abs((x0 + x1) / 2 - im.width / 2) < im.width * 0.1 and x1 - x0 > im.width * 0.4:
+            # markazdagi sarlavha: model qutisi tor bo'lsa chetki harflar qolib ketmasin
+            x0, x1 = min(x0, im.width // 25), max(x1, im.width - im.width // 25)
         pad = max(6, (y1 - y0) // 6)
         x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(im.width, x1 + pad), min(im.height, y1 + pad)
         area = gray[y0:y1, x0:x1]
