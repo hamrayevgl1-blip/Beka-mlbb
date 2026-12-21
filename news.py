@@ -171,7 +171,7 @@ def _title_card(title: str) -> bytes:
     center("MLBB YANGILIK", 190, font(44), (255, 214, 120))
     for i, line in enumerate(lines[:4]):
         center(line, 430 + i * 100, big, (255, 255, 255))
-    center("BEKA MLBB", 940, font(40), (190, 180, 230))
+    center("BekaMLBB", 940, font(40), (190, 180, 230))
     out = io.BytesIO()
     canvas.convert("RGB").save(out, "JPEG", quality=92)
     return out.getvalue()
@@ -192,8 +192,8 @@ def signature() -> str:
             link = f"https://t.me/{chat['username']}" if chat.get("username") else chat.get("invite_link", "")
         except RuntimeError as e:
             log.warning("Kanal havolasi olinmadi: %s", e)
-    channel = f'<a href="{link}">{settings.CHANNEL_NAME}</a>' if link else settings.CHANNEL_NAME
-    return (f'💎 <a href="{settings.SIGNATURE_URL}">Bek Donat — arzon donat</a>\n'
+    channel = f'<a href="{link}">BekaMLBB</a>' if link else "BekaMLBB"
+    return (f'💎 <a href="{settings.SIGNATURE_URL}">BekDonatbot</a> — arzon donat\n'
             f"🔥 {channel} — MLBB yangiliklari")
 
 
@@ -297,6 +297,11 @@ def main() -> None:
     for story in stories[:args.max]:
         item = build(story, by_id)
         if args.dry_run:
+            out = ROOT / "output"
+            out.mkdir(exist_ok=True)
+            name = f"news_{stories.index(story)}"
+            (out / f"{name}.jpg").write_bytes(item["image"])
+            (out / f"{name}.html").write_text(item["html"], encoding="utf-8")
             telegram.notify_admin(f"🧪 Sinov (kanalga chiqmaydi): {item['topic']}")
             telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg")
             continue

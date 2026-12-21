@@ -40,6 +40,14 @@ jobs:
           else
             python news.py
           fi
+      - name: Namunalarni saqlash
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: news-samples
+          path: output/
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Tarixni saqlash
         if: always()
         run: |
