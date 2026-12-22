@@ -2,8 +2,10 @@
 # Vaqtlar UTC da! Toshkent = UTC+5.
 #   14:35 UTC = 19:35 — kun predmeti: tayyorlash → 19:50 admin'ga (Qayta tayyorlash tugmasi) → 20:00 kanalga
 #   15:35 UTC = 20:35 — meta tahlili: 3 kun o'tgan yoki yangi patch bo'lsa → 20:50 admin'ga → 21:00 kanalga
-# GitHub jadvalni 5–30 daqiqa kechiktirishi mumkin — kechiksa, post tayyor bo'lishi bilan chiqadi.
+# Asosiy jadval — jadval.py (join.py ichida ishlaydi). GitHub cron'i ishonchsiz, u faqat zaxira.
 name: Daily MLBB post
+# jadval.py shu nomga qarab bugun ishga tushgan-tushmaganini biladi
+run-name: "Post: ${{ inputs.kind || (github.event.schedule == '35 15 * * *' && 'meta' || 'item') }}"
 
 on:
   schedule:
@@ -24,6 +26,10 @@ on:
         description: "Vaqti kelmagan bo'lsa ham chiqarish"
         type: boolean
         default: false
+      scheduled:
+        description: "Jadval bo'yicha: admin'ga ko'rsatib, vaqtida chiqarish"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -38,6 +44,8 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}  # navbatda kutgan ish ham eng yangi tarixni o'qisin
 
       - uses: actions/setup-python@v5
         with:
@@ -59,7 +67,9 @@ jobs:
             python main.py --job "$KIND"
             exit 0
           fi
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
+          if [ "${{ inputs.scheduled }}" = "true" ]; then
+            python main.py --job "$KIND"
+          elif [ "${{ inputs.dry_run }}" = "true" ]; then
             python main.py --dry-run --kind "$KIND"
           elif [ "${{ inputs.force }}" = "true" ]; then
             python main.py --now --kind "$KIND" --force
@@ -74,7 +84,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add data/history.json
           git diff --cached --quiet || git commit -m "history: $(date -u +%F)"
-          git push || true
+          git pull --rebase && git push
 
       - name: Fayllarni saqlash (7 kun)
         if: always()

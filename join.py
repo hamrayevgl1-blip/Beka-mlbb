@@ -10,6 +10,8 @@ import time
 
 import requests
 
+import jadval
+
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHANNEL_ID = os.environ["CHANNEL_ID"]
 RUN_SECONDS = int(os.environ.get("RUN_SECONDS") or 50)
@@ -53,6 +55,7 @@ def main():
 
     offset, approved, end = 0, 0, time.time() + RUN_SECONDS
     while time.time() < end:
+        jadval.tick()
         if post_job_running():
             time.sleep(60)
             continue

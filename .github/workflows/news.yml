@@ -1,6 +1,7 @@
 # MLBB yangiliklari. Toshkent vaqti (UTC+5) bilan 10:07, 14:07, 17:07, 22:07 da tekshiradi.
 # Katta yangilik bo'lsa botga yuboradi va 1 soat kutadi, javob bo'lmasa kanalga chiqaradi.
 # 19:30–21:10 oralig'i bo'sh — u payt kunlik postlar ishlaydi.
+# Asosiy jadval — jadval.py; bu yerdagi cron faqat zaxira.
 name: MLBB news
 
 on:
@@ -30,6 +31,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}  # navbatda kutgan ish ham eng yangi tarixni o'qisin
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

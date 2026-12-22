@@ -59,6 +59,11 @@ def published_today(day: str, kind: str = "item") -> bool:
                and not h.get("manual") for h in load_history())
 
 
+def skipped_today(day: str, kind: str) -> bool:
+    """Admin bugun ⛔ bosganmi."""
+    return any(h.get("date") == day and h.get("skipped") and h.get("kind") == kind for h in load_history())
+
+
 def meta_due(day: str) -> tuple[bool, str | None, str]:
     """(vaqti keldimi, joriy patch, sabab)."""
     try:
@@ -339,6 +344,12 @@ def run_scheduled(kind: str, rubric: str) -> None:
     hour, minute = map(int, hhmm.split(":"))
     post_at = datetime.now(TZ).replace(hour=hour, minute=minute, second=0, microsecond=0)
     patch = None
+    if datetime.now(TZ) < post_at - timedelta(hours=3):
+        log.info("Kechikib kelgan eski ish — o'tkazib yuborildi")  # masalan, yarim tundan keyin
+        return
+    if skipped_today(day, kind):
+        log.info("Admin bugungi postni bekor qilgan")
+        return
     if kind == "meta":
         due, patch, reason = meta_due(day)
         log.info("Meta tekshiruv: %s", reason)

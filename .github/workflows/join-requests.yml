@@ -1,5 +1,6 @@
 # Kanalga kirish so'rovlarini uzluksiz qabul qilish (vaqtincha, telefonga ko'chirilguncha).
 # Har ish ~5 soat 40 daqiqa eshitadi, so'ng keyingisini o'zi ishga tushiradi; cron — zaxira.
+# Post va yangiliklarni ham vaqtida shu ish ishga tushiradi (jadval.py).
 name: Join requests
 
 on:
@@ -21,6 +22,8 @@ jobs:
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}  # navbatda kutgan ish ham eng yangi tarixni o'qisin
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -32,7 +35,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_SECONDS: "20400"
         run: python -u join.py
+      - name: Xato bo'lsa 5 daqiqa kutish
+        if: failure()
+        run: sleep 300
       - name: Keyingisini ishga tushirish
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run join-requests.yml -R "$GITHUB_REPOSITORY"
