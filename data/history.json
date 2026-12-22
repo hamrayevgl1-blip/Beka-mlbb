@@ -261,5 +261,13 @@
     "score": 10,
     "published": true,
     "message_id": 1105
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "item",
+    "topic": "Ice Queen Wand",
+    "score": 8,
+    "published": true,
+    "message_id": 1107
   }
 ]
