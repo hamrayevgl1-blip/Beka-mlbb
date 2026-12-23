@@ -277,5 +277,14 @@
     "score": 10,
     "published": true,
     "message_id": 1110
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "meta",
+    "topic": "Meta 2.2.38",
+    "score": 9,
+    "patch": "2.2.38",
+    "published": true,
+    "message_id": 1111
   }
 ]
