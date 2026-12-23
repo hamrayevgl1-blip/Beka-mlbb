@@ -3,6 +3,9 @@
 Bir ishga tushganda RUN_SECONDS davomida so'rovlarni kutadi va darhol qabul qiladi.
 Kechki post jarayoni (Beka-mlbb, "Daily MLBB post") ishlayotganda kutib turadi:
 bitta bot bilan ikki joyda getUpdates qilib bo'lmaydi.
+
+2026-12-23 dan so'rovlarni telefon (Termux, ~/beka-join) qabul qiladi, bu ish faqat jadvalni
+(jadval.py) yuritadi. Telefon ishlamay qolsa: ACCEPT_JOINS standart qiymatini "true" qiling.
 """
 import json
 import os
@@ -15,6 +18,7 @@ import jadval
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHANNEL_ID = os.environ["CHANNEL_ID"]
 RUN_SECONDS = int(os.environ.get("RUN_SECONDS") or 50)
+ACCEPT_JOINS = os.environ.get("ACCEPT_JOINS", "false").lower() == "true"
 API = f"https://api.telegram.org/bot{TOKEN}/"
 POST_RUNS = "https://api.github.com/repos/hamrayevgl1-blip/Beka-mlbb/actions/runs"
 # shu jarayonlar ham getUpdates qiladi (va so'rovlarni o'zlari qabul qiladi)
@@ -56,7 +60,7 @@ def main():
     offset, approved, end = 0, 0, time.time() + RUN_SECONDS
     while time.time() < end:
         jadval.tick()
-        if post_job_running():
+        if not ACCEPT_JOINS or post_job_running():
             time.sleep(60)
             continue
         res = call("getUpdates", offset=offset, timeout=50,
