@@ -81,8 +81,8 @@ bo'lishi shart emas.
 importance shkalasi:
   9-10: yirik event, kollaboratsiya, battle pass, M-seriya, katta patch, yangi rejim, yangi/qayta ishlangan geroy;
   7-8: yangi skin yoki skin konseptlari (ayniqsa otryad skinlari), skin beriladigan event, o'yindagi yangi funksiya;
-  5-6: ban/pick statistikasi, xarita yoki grafika o'zgarishi, auksion yangiliklari.
-TASHLAMA: konkurs/rozigrish va ularning g'oliblari, reklama, donat, mem, savol-so'rovnoma, muallif (fan) artlari
+  5-6: xarita yoki grafika o'zgarishi, auksion yangiliklari.
+TASHLAMA: meta tahlili, ban/pick/win statistikasi va toplar, Hirara haqidagi har qanday post,konkurs/rozigrish va ularning g'oliblari, reklama, donat, mem, savol-so'rovnoma, muallif (fan) artlari
 va hikoyalari, faqat emoji/ikonka/oblachko haqidagi post, o'yin qoidalari eslatmasi.
 
 Bir xil yangilikka tegishli postlarni (ikkala kanaldan ham) bitta "story" qilib birlashtir.
