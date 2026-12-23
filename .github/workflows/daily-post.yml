@@ -1,7 +1,7 @@
 # Avtomatik postlar (GitHub Actions — bepul, server kerak emas)
 # Vaqtlar UTC da! Toshkent = UTC+5.
 #   14:35 UTC = 19:35 — kun predmeti: tayyorlash → 19:50 admin'ga (Qayta tayyorlash tugmasi) → 20:00 kanalga
-#   15:35 UTC = 20:35 — meta tahlili: 3 kun o'tgan yoki yangi patch bo'lsa → 20:50 admin'ga → 21:00 kanalga
+#   Meta tahlili jadvaldan olib tashlandi (2026-12-23, kanal egasi xohlamadi)
 # Asosiy jadval — jadval.py (join.py ichida ishlaydi). GitHub cron'i ishonchsiz, u faqat zaxira.
 name: Daily MLBB post
 # jadval.py shu nomga qarab bugun ishga tushgan-tushmaganini biladi
@@ -10,7 +10,6 @@ run-name: "Post: ${{ inputs.kind || (github.event.schedule == '35 15 * * *' && '
 on:
   schedule:
     - cron: "35 14 * * *"
-    - cron: "35 15 * * *"
   workflow_dispatch:
     inputs:
       kind:

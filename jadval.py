@@ -17,7 +17,6 @@ NEWS = ("news.yml", None, {"dry_run": "false"})
 SLOTS = {
     (10, 7): NEWS, (14, 7): NEWS, (17, 7): NEWS, (22, 7): NEWS,
     (19, 35): ("daily-post.yml", "item", {"kind": "item", "scheduled": "true"}),
-    (20, 35): ("daily-post.yml", "meta", {"kind": "meta", "scheduled": "true"}),
 }
 _done = set()
 
