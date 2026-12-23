@@ -269,5 +269,13 @@
     "score": 8,
     "published": true,
     "message_id": 1107
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "item",
+    "topic": "Genius Wand",
+    "score": 10,
+    "published": true,
+    "message_id": 1110
   }
 ]
