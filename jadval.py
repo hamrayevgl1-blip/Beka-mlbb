@@ -2,8 +2,6 @@
 
 GitHub cron'i ishlarni soatlab kechiktiradi yoki tashlab ketadi, shuning uchun vaqti kelganda
 ishni o'zimiz ishga tushiramiz. O'sha vaqtdan beri ish boshlangan bo'lsa, qayta ishga tushirilmaydi.
-
-2026-12-23 dan asosiy jadval telefonda (~/beka-join/jadval_phone.py), bu esa zaxira: PHONE_FIRST kutadi.
 """
 import os
 from datetime import datetime, timedelta, timezone
@@ -11,7 +9,6 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 TASHKENT = timezone(timedelta(hours=5))
-PHONE_FIRST = timedelta(minutes=5)  # telefonga ulgurish uchun vaqt
 WINDOW = timedelta(minutes=30)  # join ishlari almashayotganda o'tib ketgan vaqtni quvib yetish uchun
 API = "https://api.github.com/repos/hamrayevgl1-blip/Beka-mlbb/actions/workflows/"
 
@@ -39,7 +36,7 @@ def tick(now=None):
     headers = {"Authorization": f"Bearer {os.environ.get('GH_TOKEN', '')}"}
     for (hour, minute), (workflow, title, inputs) in SLOTS.items():
         at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if not at + PHONE_FIRST <= now < at + WINDOW or at in _done:
+        if not at <= now < at + WINDOW or at in _done:
             continue
         try:
             if not _started(workflow, title, at, headers):
