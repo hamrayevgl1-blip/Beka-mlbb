@@ -21,7 +21,11 @@
   "legendsmobile_ru/5365",
   "legendsmobile_ru/5367",
   "legendsmobile_ru/5369",
-  "legendsmobile_ru/5368"
+  "legendsmobile_ru/5368",
+  "Have_Mlbb/4955",
+  "legendsmobile_ru/5370",
+  "Have_Mlbb/4950",
+  "Have_Mlbb/4954"
  ],
  "published": [
   {
@@ -31,6 +35,10 @@
   {
    "date": "2026-12-24",
    "topic": "Katara skini eventi o'yinda boshlandi"
+  },
+  {
+   "date": "2026-12-24",
+   "topic": "O'yinda Jangchidan ham pastroq bo'lgan 2 ta yangi rang qo'shiladi"
   }
  ]
 }
