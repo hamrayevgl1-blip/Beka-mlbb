@@ -286,5 +286,13 @@
     "patch": "2.2.38",
     "published": true,
     "message_id": 1111
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "item",
+    "topic": "Holy Crystal",
+    "score": 10,
+    "published": true,
+    "message_id": 1114
   }
 ]
