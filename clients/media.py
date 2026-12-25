@@ -95,6 +95,26 @@ def wiki_best_image(name: str) -> str | None:
     return None
 
 
+def wiki_splash(name: str) -> str | None:
+    """Geroyning KATTA rasmiy arti (splash) URL i. Ikonka va kichik portretlar olinmaydi."""
+    d = _wiki(action="query", list="allimages", aiprefix=name.replace(" ", "_"), ailimit=500, aiprop="url|size")
+    best, best_score = None, -1
+    for im in d.get("query", {}).get("allimages", []):
+        n, w, h = im["name"].lower(), im.get("width", 0), im.get("height", 0)
+        rest = n[len(name):]
+        if not n.endswith((".jpg", ".jpeg", ".png", ".webp")) or min(w, h) < 500 or w + h > 9000 or rest[:1].isalpha():
+            continue
+        if any(bad in n for bad in ("leak", "comic", "lore", "got_you", "icon", "emote", "sticker", "skill",
+                                    "model", "map", "border", "recall", "old")):
+            continue
+        score = (4 if "splash" in n else 0) + (2 if "(" in n else 0) + (2 if w > h else 0) + (1 if w >= 1000 else 0)
+        if score > best_score:
+            best, best_score = im, score
+    if best:
+        log.info("Wiki art: %s (%dx%d)", best["name"], best.get("width"), best.get("height"))
+    return best["url"] if best else None
+
+
 def wiki_page_image(name: str) -> str | None:
     """Wiki sahifasining asosiy rasmi (predmet ikonkasi, geroy portreti) URL i."""
     url = wiki_best_image(name)

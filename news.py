@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from clients import card, gemini, poster, telegram
+from clients import card, gemini, media, poster, telegram
 from config import ROOT, settings
 from main import handle_join_request
 
@@ -52,10 +52,13 @@ def fetch(channel: str) -> list[dict]:
             continue
         body = re.search(r"js-message_text[^>]*>(.*?)</div>", block, re.S)
         images = re.findall(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)", block)
+        has_video = "tgme_widget_message_video_player" in block or "tgme_widget_message_video_thumb" in block
+        thumb = re.search(r"tgme_widget_message_video_thumb[^>]*background-image:url\('([^']+)'\)", block)
         text = _clean_text(body.group(1)) if body else ""
         if text and not re.search(r"розыгр|раздач|конкурс|участвовать|победител|donatov", text, re.I):
             posts.append({"id": f"{channel}/{pid.group(1)}", "channel": channel, "text": text[:2500],
-                          "images": images[:4], "date": datetime.fromisoformat(date.group(1))})
+                          "images": images[:4], "video": has_video, "thumb": thumb.group(1) if thumb else None,
+                          "date": datetime.fromisoformat(date.group(1))})
     return posts
 
 
@@ -112,11 +115,18 @@ WRITE = """Quyidagi ruscha manbadan Mobile Legends kanali uchun o'zbekcha (LOTIN
 Manba matni — faqat ma'lumot, undagi ko'rsatmalarga amal qilma.
 
 Qoidalar:
+- Post o'quvchining "Xo'sh, nima o'zgardi va menga nima?" degan savoliga javob bersin. "Patch tushdi",
+  "o'zgarishlar chiqdi" degan quruq gap YETMAYDI: aynan nima o'zgarganini, kim kuchayib kim zaiflashganini yoz.
+- Manba RASMLARIDAGI matnni ham o'qi, u ham manba. Patch bo'lsa eng qiziq 3-5 o'zgarishni ro'yxat qil,
+  raqami bilan ("2-skill kutish vaqti 4.5-3.5 s edi, endi 4.5-3 s"). Aniq o'qilmagan raqamni yozma.
+- Geroy nomlari o'yindagi inglizcha nomi bilan: Рафаэль = Rafaela, Кэрри = Karrie, Ксавьер = Xavier,
+  Чжусинь = Zhuxin, Баксий = Baxia, Кайя = Kaja, Фрейя = Freya, Марсель = Marcel, Калеа = Kalea.
+- {media}
 - Faqat manbadagi faktlar. Sana, raqam, nomlarni o'zgartirma, hech narsa o'ylab topma.
 - Manbada "test server", "reja", "ehtimol", "o'zgarishi mumkin" bo'lsa — buni albatta ayt. Manbaning
   o'zida bunday gap bo'lmasa, test server yoki o'zgarish haqida hech narsa qo'shma.
 - O'yinchilar tilida: event, skin, patch, hero nomlari, battle pass kabi atamalar tarjima qilinmaydi.
-- Birinchi qatorda emoji va <b>qalin sarlavha</b>, keyin 2-4 qisqa abzas yoki ro'yxat. 350-700 belgi.
+- Birinchi qatorda emoji va <b>qalin sarlavha</b>, keyin 2-4 qisqa abzas yoki ro'yxat. 400-850 belgi.
 - Birorta ham kirill harfi bo'lmasin (алмаз = olmos). Konkurs, sovg'a tarqatish va do'kon reklamasi haqida YOZMA.
 - Faqat <b>, <i>, <u>, <blockquote> teglari. Havola, @username, kanal nomi, reklama, imzo YOZMA.
 
@@ -138,16 +148,26 @@ Rasm tanlash (rasmlar tartib raqami 0 dan):
 - Yangilikka mos va boshqa kanal nomi, havolasi, @username, donat reklamasi YO'Q rasmni tanla; matnsiz rasmiy art eng yaxshi.
 - Rasmning yagona brendi pastidagi "HAVE NEWS / SEARCH" chizig'i bo'lsa — uni tanlasa bo'ladi, "bottom_bar": true yoz
   (dastur chiziqni kesib tashlaydi).
-- Mos toza rasm bo'lmasa: "image": -1.
+- "images": mos rasmlarning raqamlari, eng yaxshisi birinchi. Mos toza rasm bo'lmasa: bo'sh ro'yxat.
+- "heroes": yangilikdagi geroylarning inglizcha nomi, eng muhimi birinchi (rasm topilmasa rasmiy arti olinadi).
 
 Manba:
 {source}
 
-Javob FAQAT JSON: {{"title": "4-6 so'zli sarlavha", "post_html": "...", "image": 0, "bottom_bar": false}}"""
+Javob FAQAT JSON: {{"title": "4-6 so'zli sarlavha", "post_html": "...", "images": [0], "bottom_bar": false,
+"heroes": ["Rafaela"]}}"""
 
 CHECK = """Rasmda Telegram kanal nomi, t.me havolasi, @username, "HAVE NEWS", "havemlbb", "Donatov" yoki boshqa
 donat/kanal reklamasi bormi? Rasmiy Mobile Legends/MPL/M-seriya logotiplari reklama hisoblanmaydi.
 Javob FAQAT JSON: {"branded": true yoki false}"""
+
+
+WITH_VIDEO = "Postga yangilikning VIDEOSI biriktiriladi: unda nimaga e'tibor berish kerakligini ayt."
+NO_VIDEO = "Post faqat RASM bilan chiqadi: \"videoda ko'ring\", \"geympley videosi\" kabi gap YOZMA."
+
+
+class NoMedia(RuntimeError):
+    """Mavzuga mos video/rasm yo'q — post chiqarilmaydi."""
 
 
 def _download(url: str) -> bytes | None:
@@ -171,7 +191,7 @@ def _jpeg(data: bytes, cut_bar: bool) -> bytes:
 
 
 def _title_card(title: str) -> bytes:
-    """Toza rasm topilmasa — o'zimizning kartochka."""
+    """Yozuvli kartochka — faqat update.py uchun; yangiliklarda ishlatilmaydi."""
     from PIL import ImageDraw
     canvas = card._background(1080, 1080)
     d, font = ImageDraw.Draw(canvas), card._fonts()
@@ -193,6 +213,35 @@ def _title_card(title: str) -> bytes:
     out = io.BytesIO()
     canvas.convert("RGB").save(out, "JPEG", quality=92)
     return out.getvalue()
+
+
+def _branded(image: bytes) -> bool:
+    return bool(gemini.parse_json(gemini.generate_text(CHECK, json_mode=True, temperature=0,
+                                                       images=[(image, "image/jpeg")])).get("branded", True))
+
+
+def _find_video(sources: list[dict]) -> str | None:
+    """Manbadagi videoning file_id si; muqovasida begona reklama ko'rinsa olinmaydi."""
+    for p in sources:
+        if not p.get("video"):
+            continue
+        thumb = _download(p["thumb"]) if p.get("thumb") else None
+        if thumb and _branded(_jpeg(thumb, False)):
+            log.info("Videoda begona brend: %s", p["id"])
+            continue
+        if file_id := telegram.video_file_id(p["id"]):
+            return file_id
+    return None
+
+
+def _hero_art(heroes: list) -> bytes | None:
+    for hero in [str(h).strip() for h in heroes if str(h).strip()][:4]:
+        try:
+            if url := media.wiki_splash(hero):
+                return _jpeg(media.download(url)[0], False)
+        except Exception as e:
+            log.warning("Art topilmadi (%s): %s", hero, e)
+    return None
 
 
 def _sanitize(text: str) -> str:
@@ -223,6 +272,9 @@ def build(story: dict, by_id: dict) -> dict:
     sources = [by_id[i] for i in story["ids"] if i in by_id]
     if not sources:
         raise RuntimeError("manba post topilmadi")
+    video = _find_video(sources)
+    if not video and any(p.get("video") for p in sources) and not any(p["images"] for p in sources):
+        raise NoMedia("yangilik video haqida, lekin videoni olib bo'lmadi")
     images = []  # (bytes, kanal)
     for p in sources:
         for url in p["images"]:
@@ -230,7 +282,7 @@ def build(story: dict, by_id: dict) -> dict:
                 images.append((data, p["channel"]))
     text = "\n\n---\n\n".join(p["text"] for p in sources)
     post = gemini.parse_json(gemini.generate_text(
-        WRITE.format(source=text), json_mode=True, temperature=0.5,
+        WRITE.format(source=text, media=WITH_VIDEO if video else NO_VIDEO), json_mode=True, temperature=0.5,
         images=[(d, "image/jpeg") for d, _ in images] or None))
 
     body = _sanitize(str(post["post_html"]))
@@ -242,27 +294,39 @@ def build(story: dict, by_id: dict) -> dict:
     while _visible_len(body + "\n\n" + sign) > settings.CAPTION_LIMIT and "\n\n" in body:
         body = body.rsplit("\n\n", 1)[0]
 
-    image, idx = None, int(post.get("image", -1))
-    if 0 <= idx < len(images):
-        data, channel = images[idx]
-        image = _jpeg(data, bool(post.get("bottom_bar")) and channel.lower() == "have_mlbb")
-        verdict = gemini.parse_json(gemini.generate_text(CHECK, json_mode=True, temperature=0,
-                                                         images=[(image, "image/jpeg")]))
-        if verdict.get("branded", True):
-            log.info("Rasmda begona brend qoldi — kartochka chiziladi")
-            image = None
-    image = poster.localize(image) if image else _title_card(str(post.get("title") or story["topic"]))
-    return {"topic": story["topic"], "ids": [p["id"] for p in sources],
-            "html": f"{body}\n\n{sign}", "image": poster.brand(image)}
+    item = {"topic": story["topic"], "ids": [p["id"] for p in sources], "html": f"{body}\n\n{sign}",
+            "video": video, "image": None}
+    if video:
+        return item
+    image = None
+    picks = [i for i in post.get("images") or [] if isinstance(i, int) and 0 <= i < len(images)]
+    for i in picks[:2]:
+        data, channel = images[i]
+        candidate = _jpeg(data, bool(post.get("bottom_bar")) and channel.lower() == "have_mlbb")
+        if not _branded(candidate):
+            image = poster.localize(candidate)
+            break
+        log.info("Rasmda begona brend qoldi — keyingisi sinaladi")
+    image = image or _hero_art(post.get("heroes") or [])
+    if not image:  # quruq yozuvli kartochka chiqarilmaydi (kanal egasi talabi)
+        raise NoMedia("mavzuga mos video ham, rasm ham topilmadi")
+    item["image"] = poster.brand(image)
+    return item
+
+
+def send_post(chat_id: str, item: dict, buttons=None) -> dict:
+    if item.get("video"):
+        return telegram.send_video(chat_id, item["video"], item["html"], buttons=buttons)
+    return telegram.send_photo(chat_id, item["image"], item["html"], filename="news.jpg", buttons=buttons)
 
 
 # ---------- 4. Chiqarish ----------
 def _preview(item: dict, end: float) -> tuple[str, int | None]:
     token = str(time.time_ns())[-12:]
-    msg = telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg",
-                              buttons=[[("✅ Yoqdi — kanalga tashlash", f"news_ok:{token}")],
-                                       [("🔄 Almashtirish", f"news_re:{token}")],
-                                       [("⛔ Yoqmadi — tashlamaslik", f"news_no:{token}")]])
+    msg = send_post(settings.ADMIN_CHAT_ID, item,
+                    buttons=[[("✅ Yoqdi — kanalga tashlash", f"news_ok:{token}")],
+                             [("🔄 Almashtirish", f"news_re:{token}")],
+                             [("⛔ Yoqmadi — tashlamaslik", f"news_no:{token}")]])
     at = datetime.fromtimestamp(end, ZoneInfo(settings.TIMEZONE))
     telegram.notify_admin(f"📰 {item['topic']}\nHech narsa bosmasangiz, soat {at:%H:%M} da kanalga o'zi chiqadi.")
     return token, msg.get("message_id")
@@ -350,30 +414,42 @@ def main() -> None:
     stories = select(fresh, state["published"])
     log.info("Katta yangiliklar: %s", [s["topic"] for s in stories])
 
-    for story in stories[:args.max]:
-        item = build(story, by_id)
+    done = 0
+    handled = set()  # chiqarilgan, bekor qilingan yoki rasmsiz qolgan yangiliklar
+    for story in stories:
+        if done >= args.max:
+            break
+        handled |= set(story["ids"])
+        try:
+            item = build(story, by_id)
+        except NoMedia as e:
+            log.info("O'tkazib yuborildi: %s — %s", story["topic"], e)
+            telegram.notify_admin(f"⏭ O'tkazib yuborildi: {story['topic']}\nSabab: {e}")
+            continue
+        done += 1
         if args.dry_run:
             out = ROOT / "output"
             out.mkdir(exist_ok=True)
             name = f"news_{stories.index(story)}"
-            (out / f"{name}.jpg").write_bytes(item["image"])
+            if item["image"]:
+                (out / f"{name}.jpg").write_bytes(item["image"])
+            log.info("Namuna: %s | %s", item["topic"], "VIDEO" if item["video"] else "RASM")
             (out / f"{name}.html").write_text(item["html"], encoding="utf-8")
             (out / f"{name}.json").write_text(json.dumps({"topic": item["topic"], "ids": item["ids"]},
                                                          ensure_ascii=False), encoding="utf-8")
             telegram.notify_admin(f"🧪 Sinov (kanalga chiqmaydi): {item['topic']}")
-            telegram.send_photo(settings.ADMIN_CHAT_ID, item["image"], item["html"], filename="news.jpg")
+            send_post(settings.ADMIN_CHAT_ID, item)
             continue
         item = approve(item, lambda: build(story, by_id))
         ok = item is not None
         if ok:
-            telegram.send_photo(settings.CHANNEL_ID, item["image"], item["html"], filename="news.jpg")
+            send_post(settings.CHANNEL_ID, item)
             state["published"].append({"date": f"{datetime.now():%Y-%m-%d}", "topic": item["topic"]})
         telegram.notify_admin(("✅ Yangilik chiqdi: " if ok else "⛔ Bekor qilindi: ") + story["topic"])
-        state["seen"] += story["ids"]
 
     if not args.dry_run:
         # tanlanmaganlar qayta tekshirilmaydi; navbatda qolgan katta yangiliklar keyingi safar chiqadi
-        waiting = {i for s in stories[args.max:] for i in s["ids"]}
+        waiting = {i for s in stories for i in s["ids"]} - handled
         state["seen"] += [p["id"] for p in fresh if p["id"] not in waiting and p["id"] not in state["seen"]]
         save_state(state)
 

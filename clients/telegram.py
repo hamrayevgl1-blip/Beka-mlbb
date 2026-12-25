@@ -1,10 +1,13 @@
 """Telegram Bot API: rasm, audio va matn yuborish."""
 import json
+import logging
 import time
 
 import requests
 
 from config import settings
+
+log = logging.getLogger("telegram")
 
 
 def _api(method: str, data: dict | None = None, files: dict | None = None, retries: int = 3,
@@ -42,6 +45,38 @@ def send_photo(chat_id: str, image: bytes, caption: str, filename: str = "post.p
     if buttons:
         data["reply_markup"] = _keyboard(buttons)
     return _api("sendPhoto", data, {"photo": (filename, image)})
+
+
+def send_video(chat_id: str, video: str, caption: str,
+               buttons: list[list[tuple[str, str]]] | None = None) -> dict:
+    """video — Telegram file_id."""
+    data = {"chat_id": chat_id, "video": video, "caption": caption, "parse_mode": "HTML",
+            "supports_streaming": "true"}
+    if buttons:
+        data["reply_markup"] = _keyboard(buttons)
+    return _api("sendVideo", data)
+
+
+def video_file_id(post_id: str) -> str | None:
+    """Ochiq kanaldagi videoning file_id si ("kanal/123"). Hajmi katta videolar ham olinadi, chunki fayl
+    yuklab olinmaydi: post admin'ga ovozsiz yuborilib, file_id olingach darhol o'chiriladi."""
+    channel, _, number = post_id.partition("/")
+    tries = [("sendVideo", {"video": f"https://t.me/{post_id}"}),
+             ("forwardMessage", {"from_chat_id": f"@{channel}", "message_id": number})]
+    for method, data in tries:
+        try:
+            msg = _api(method, {"chat_id": settings.ADMIN_CHAT_ID, "disable_notification": "true", **data})
+        except RuntimeError as e:
+            log.warning("Video olinmadi (%s, %s): %s", post_id, method, e)
+            continue
+        try:
+            _api("deleteMessage", {"chat_id": settings.ADMIN_CHAT_ID, "message_id": msg["message_id"]}, retries=1)
+        except RuntimeError:
+            pass
+        if msg.get("video"):
+            log.info("Video olindi (%s, %s): %s s", post_id, method, msg["video"].get("duration"))
+            return msg["video"]["file_id"]
+    return None
 
 
 def _keyboard(buttons: list[list[tuple[str, str]]]) -> str:
