@@ -5,6 +5,7 @@ Begona (ruscha) jadval ustiga yozilmaydi — hammasi noldan chiziladi, shuning u
 import html
 import io
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from clients import card, media
@@ -21,6 +22,21 @@ KINDS = {  # tartib ham shu: yangi, kuchaydi, o'zgardi, zaiflashdi
 }
 
 
+def _short(old: str, new: str) -> tuple[str, str]:
+    """Uzun formuladan faqat o'zgargan qismi qoladi: "100 (+60% hujum)" → "100 (+75% hujum)" = +60% → +75%."""
+    split = re.compile(r"^(.*?)\s*\(\s*([^()]*)\)$")
+    a, b = split.match(old), split.match(new)
+    if a and b and a[1] != b[1] and a[2] == b[2]:
+        old, new = a[1], b[1]
+    elif a and b and a[1] == b[1]:
+        old, new = a[2], b[2]
+        pct = re.compile(r"^(\+?\s*[\d.]+%)\s*(.*)$")
+        x, y = pct.match(old), pct.match(new)
+        if x and y and x[2] == y[2]:
+            old, new = x[1], y[1]
+    return tuple(re.sub(r"\+\s+(?=[\d.]+%)", "+", v).replace("*", "×").strip() for v in (old, new))
+
+
 def clean(changes) -> list[dict]:
     """Model qaytargan ro'yxatdan faqat to'liq va tushunarli qatorlarni qoldiradi."""
     rows, seen = [], set()
@@ -32,7 +48,8 @@ def clean(changes) -> list[dict]:
         lines = []
         for ln in c.get("lines") or []:
             if isinstance(ln, dict) and str(ln.get("what") or "").strip():
-                lines.append({k: str(ln.get(k) or "").strip() for k in ("what", "old", "new")})
+                old, new = _short(str(ln.get("old") or "").strip(), str(ln.get("new") or "").strip())
+                lines.append({"what": str(ln["what"]).strip(), "old": old, "new": new})
         if hero and hero.lower() not in seen and kind in KINDS and lines:
             seen.add(hero.lower())
             rows.append({"hero": hero, "kind": kind, "lines": lines[:MAX_LINES]})
@@ -97,9 +114,13 @@ def make(title: str, subtitle: str, rows: list[dict], art: bytes | None = None) 
     for r in rows:
         parts, h = [], 0
         for ln in r["lines"]:
-            what = _wrap(probe, ln["what"], f_what, tw, 1 if ln["new"] else 3)
-            parts.append((what, ln["old"], ln["new"]))
-            h += 32 * len(what) + (42 if ln["new"] else 0) + 8
+            what = _wrap(probe, ln["what"], f_what, tw, 2 if ln["new"] else 3)
+            # bir qatorga sig'masa, eski va yangi qiymat ustma-ust yoziladi
+            stacked = bool(ln["old"]) and probe.textlength(f"{ln['old']}  →  {ln['new']}", font=font(24)) > tw
+            values = [(ln["old"], ""), ("→  ", ln["new"])] if stacked else [
+                (f"{ln['old']}  →  " if ln["old"] else "", ln["new"])] if ln["new"] else []
+            parts.append((what, values))
+            h += 32 * len(what) + 42 * len(values) + 8
         blocks.append((r, parts, h, max(136, h + 28)))
     height = HEAD + sum(b[3] + 14 for b in blocks) + 22
 
@@ -151,13 +172,13 @@ def make(title: str, subtitle: str, rows: list[dict], art: bytes | None = None) 
         d.rounded_rectangle((px + 130, mid + 6, px + 154 + tag_w, mid + 40), radius=12, fill=color)
         d.text((px + 142, mid + 23), label, font=f_tag, fill=(18, 14, 34), anchor="lm")
         ty = y + (row_h - h) // 2 + 4
-        for what, old, new in parts:
+        for what, values in parts:
             for line in what:
                 d.text((tx, ty), line, font=f_what, fill=(206, 200, 236))
                 ty += 32
-            if new:
-                before, s = f"{old}  →  " if old else "", 30
-                while d.textlength(before + new, font=font(s)) > tw and s > 17:
+            for before, new in values:
+                s = 30
+                while d.textlength(before + new, font=font(s)) > tw and s > 12:
                     s -= 1
                 f = font(s)
                 d.text((tx, ty + 19), before, font=f, fill=(165, 158, 196), anchor="lm")

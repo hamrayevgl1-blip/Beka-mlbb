@@ -192,7 +192,8 @@ Har geroy uchun:
 - "kind": "kuchaydi" (усиление, ↑), "zaiflashdi" (ослабление, ↓), "ozgardi" (изменение, ~), "yangi" (yangi geroy);
 - "lines": har o'zgargan skill uchun bitta. "what": qisqa o'zbekcha LOTIN, masalan "2-skill: kutish vaqti" (перезарядка),
   "2-skill: asosiy uron" (базовый урон), "Ult: ...", "Passiv: ..."; "old" va "new": faqat raqam, manbadan aynan.
-  Raqamsiz o'zgarish: "what" ga 6-10 so'zli o'zbekcha gap, "old" va "new" bo'sh. Aniq o'qilmagan raqamni yozma.
+  "what" 5 so'zdan oshmasin. "союзник" = "jamoadosh", "тестовый/продвинутый сервер" = "test server".
+  Raqamsiz o'zgarish: "what" ga 6-10 so'zli sodda o'zbekcha gap, "old" va "new" bo'sh. Aniq o'qilmagan raqamni yozma.
 Birorta kirill harfi bo'lmasin.
 
 Matn:
@@ -317,6 +318,10 @@ def _patch_post(text: str, images: list, test_server: bool) -> tuple[str, bytes]
         log.info("Patch: %d ta geroy", len(rows))
         if len(rows) < 3 or re.search(r"[а-яё]", json.dumps(rows, ensure_ascii=False), re.I):
             return None
+        if re.search(r"на этой неделе[^.\n]{0,60}станет доступен", text, re.I):
+            for row in rows:
+                if row["kind"] == "yangi":
+                    row["lines"] = [{"what": "Shu hafta hammaga ochiladi", "old": "", "new": ""}]
         patch = re.sub(r"[^\d.]", "", str(data.get("patch") or ""))
         if patch not in text:  # versiya manba matnida bo'lmasa, yozilmaydi
             patch = ""
@@ -337,6 +342,8 @@ def _sanitize(text: str) -> str:
         text = re.sub(rf"\b{wrong}\b", right, text)
     text = re.sub(r"\bko['‘’ʻ]nikma", "skill", text)
     text = re.sub(r"\bskillsi", "skilli", text)
+    text = re.sub(r"\bittifoqchi(?=\w*\b)", "jamoadosh", text)
+    text = re.sub(r"\b[Ii]l[gg']+[‘’ʻ']?or server", "test server", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
