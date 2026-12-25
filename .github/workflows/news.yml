@@ -56,7 +56,7 @@ jobs:
           elif [ -n "$SEND" ]; then
             python news.py --send "$SEND"
           elif [ "$DRY_RUN" = "true" ]; then
-            python news.py --dry-run --max 3
+            python news.py --dry-run --max 4
           else
             python news.py
           fi
