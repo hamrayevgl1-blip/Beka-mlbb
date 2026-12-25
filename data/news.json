@@ -30,7 +30,8 @@
   "Have_Mlbb/4957",
   "Have_Mlbb/4961",
   "Have_Mlbb/4959",
-  "Have_Mlbb/4965"
+  "Have_Mlbb/4965",
+  "Have_Mlbb/4961"
  ],
  "published": [
   {
@@ -52,6 +53,10 @@
   {
    "date": "2026-12-24",
    "topic": "Paquito uchun yangi skin Lucky Flip eventida taqdim etiladi"
+  },
+  {
+   "date": "2026-12-25",
+   "topic": "Test serverda 2.2.44 patch: kim kuchaydi, kim zaiflashdi"
   }
  ]
 }
