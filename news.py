@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from clients import card, gemini, media, poster, telegram
+from clients import card, gemini, media, patch_card, poster, telegram
 from config import ROOT, settings
 from main import handle_join_request
 
@@ -176,7 +176,16 @@ Manba:
 Post:
 {post}
 
-Javob FAQAT JSON: {{"post_html": "..."}}"""
+Yana "changes": yangilik geroylar balansi (patch) haqida bo'lsa, manbadagi HAMMA geroy o'zgarishi — bundan o'zbekcha jadval
+chiziladi. Boshqa yangilikda bo'sh ro'yxat. Har geroy bir marta:
+- "kind": "yangi" | "kuchaydi" | "zaiflashdi" | "ozgardi" (manbadagi belgi bo'yicha);
+- "lines": ko'pi bilan 2 ta. "what" — qisqa o'zbekcha: "2-skill: kutish vaqti", "Ult: asosiy uron"; "old" va "new" — faqat
+  raqam ("4.5-3.5 s", "4.5-3 s"), manbadan aynan. Raqamsiz o'zgarish: "what" ga 8-10 so'zli gap, "old" va "new" bo'sh.
+  Raqam aniq o'qilmasa, o'sha qatorni yozma.
+"patch": versiya raqami (masalan "2.2.44"), bo'lmasa bo'sh.
+
+Javob FAQAT JSON: {{"post_html": "...", "patch": "", "changes": [{{"hero": "Karrie", "kind": "kuchaydi",
+"lines": [{{"what": "2-skill: kutish vaqti", "old": "4.5-3.5 s", "new": "4.5-3 s"}}]}}]}}"""
 
 CHECK = """Rasmda Telegram kanal nomi, t.me havolasi, @username, "HAVE NEWS", "havemlbb", "Donatov" yoki boshqa
 donat/kanal reklamasi bormi? Rasmiy Mobile Legends/MPL/M-seriya logotiplari reklama hisoblanmaydi.
@@ -280,6 +289,23 @@ def _hero_art(heroes: list, body: str) -> bytes | None:
     return None
 
 
+def _patch_table(edited: dict, test_server: bool) -> bytes | None:
+    """Kamida 3 geroy o'zgargan bo'lsa — o'zimizning o'zbekcha jadval."""
+    try:
+        raw = json.loads(_sanitize(json.dumps(edited.get("changes") or [], ensure_ascii=False)))
+        rows = patch_card.clean(raw)
+        if len(rows) < 3 or re.search(r"[а-яё]", json.dumps(rows, ensure_ascii=False), re.I):
+            return None
+        patch = re.sub(r"[^\d.]", "", str(edited.get("patch") or ""))
+        names = [r["hero"] for r in rows]
+        return patch_card.make(f"PATCH {patch}" if patch else "YANGI BALANS",
+                               ("Test server" if test_server else "Asosiy server") + ": kimda nima o'zgardi?",
+                               rows, _hero_art(names, " ".join(names)))
+    except Exception as e:
+        log.warning("Jadval chizilmadi: %s", e)
+        return None
+
+
 def _sanitize(text: str) -> str:
     text = re.sub(r"</?a\b[^>]*>", "", text)
     text = re.sub(r"(https?://|t\.me/)\S+|(?<!\w)@\w{4,}", "", text)
@@ -326,13 +352,15 @@ def build(story: dict, by_id: dict) -> dict:
         images=[(d, "image/jpeg") for d, _ in images] or None))
 
     attached = [(d, "image/jpeg") for d, _ in images] or None
-    body = str(post["post_html"])
+    body, edited = str(post["post_html"]), {}
+    test_server = bool(re.search(r"тест|продвинут", text, re.I))
     try:
-        body = str(gemini.parse_json(gemini.generate_text(
+        edited = gemini.parse_json(gemini.generate_text(
             EDIT.format(source=text, post=body, hero=(post.get("heroes") or ["-"])[0],
                         media=WITH_VIDEO if video else NO_VIDEO,
-                        server=TEST_SERVER if re.search(r"тест|продвинут", text, re.I) else NO_TEST_SERVER),
-            json_mode=True, temperature=0.2, images=attached))["post_html"])
+                        server=TEST_SERVER if test_server else NO_TEST_SERVER),
+            json_mode=True, temperature=0.2, images=attached))
+        body = str(edited["post_html"])
     except (RuntimeError, ValueError, KeyError, TypeError) as e:
         log.warning("Tahrir o'tkazib yuborildi: %s", e)
     body = _sanitize(body)
@@ -347,6 +375,9 @@ def build(story: dict, by_id: dict) -> dict:
     item = {"topic": story["topic"], "ids": [p["id"] for p in sources], "html": f"{body}\n\n{sign}",
             "video": video, "image": None}
     if video:
+        return item
+    if table := _patch_table(edited, test_server):
+        item["image"] = poster.brand(table)
         return item
     image = None
     picks = [i for i in post.get("images") or [] if isinstance(i, int) and 0 <= i < len(images)]
