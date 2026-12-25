@@ -31,7 +31,9 @@
   "Have_Mlbb/4961",
   "Have_Mlbb/4959",
   "Have_Mlbb/4965",
-  "Have_Mlbb/4961"
+  "Have_Mlbb/4961",
+  "legendsmobile_ru/5372",
+  "Have_Mlbb/4960"
  ],
  "published": [
   {
@@ -57,6 +59,10 @@
   {
    "date": "2026-12-25",
    "topic": "Test serverda 2.2.44 patch: kim kuchaydi, kim zaiflashdi"
+  },
+  {
+   "date": "2026-12-25",
+   "topic": "Xavier uchun yangi Legend skin geympleyi"
   }
  ]
 }
