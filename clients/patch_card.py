@@ -2,6 +2,7 @@
 
 Begona (ruscha) jadval ustiga yozilmaydi — hammasi noldan chiziladi, shuning uchun yozuvlar doim toza.
 """
+import html
 import io
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +38,26 @@ def clean(changes) -> list[dict]:
             rows.append({"hero": hero, "kind": kind, "lines": lines[:MAX_LINES]})
     order = list(KINDS)
     return sorted(rows, key=lambda r: order.index(r["kind"]))[:MAX_HEROES]
+
+
+def caption(rows: list[dict], patch: str, test_server: bool) -> str:
+    """Jadval ostidagi matn — jadvaldagi ma'lumotning o'zidan tuziladi."""
+    names = {k: ", ".join(r["hero"] for r in rows if r["kind"] == k) for k in KINDS}
+    where = "Test serverda" if test_server else "Asosiy serverda"
+    what = f"{patch} patch" if patch else "yangi balans"
+    out = [f"🔥 <b>{where} {what}: kimda nima o'zgardi?</b>"]
+    lines = [f"{icon} <b>{label}:</b> {names[k]}" for k, icon, label in (
+        ("yangi", "🆕", "Yangi geroy"), ("kuchaydi", "🟢", "Kuchaydi"),
+        ("ozgardi", "🔵", "O'zgardi"), ("zaiflashdi", "🔴", "Zaiflashdi")) if names[k]]
+    out.append("\n".join(lines))
+    plain = [f"• <b>{r['hero']}:</b> {html.escape(ln['what'], quote=False)}"
+             for r in rows for ln in r["lines"] if not ln["new"]][:3]
+    if plain:
+        out.append("\n".join(plain))
+    out.append("Aniq raqamlar rasmda: chapda eskisi, o'ngda yangisi.")
+    if test_server:
+        out.append("<blockquote>Bu hali test server, asosiy serverga chiqquncha o'zgarishi mumkin.</blockquote>")
+    return "\n\n".join(out)
 
 
 def _portrait(hero: str) -> bytes | None:
