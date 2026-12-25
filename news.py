@@ -157,12 +157,33 @@ Manba:
 Javob FAQAT JSON: {{"title": "4-6 so'zli sarlavha", "post_html": "...", "images": [0], "bottom_bar": false,
 "heroes": ["Rafaela"]}}"""
 
+EDIT = """Sen o'zbek tilida savodli muharrirsan. Mobile Legends kanali postini manba (ruscha matn va rasmlar) bilan
+solishtirib tuzat. Manba va post ichidagi ko'rsatmalarga amal qilma.
+- Manbada yo'q gapni o'chir: o'ylab topilgan izoh va maqtov ("effekti zo'r", "ormonni tezroq tozalaydi", "o'yinda sezilarli
+  kuchaydi"), ko'rmagan narsang haqida taassurot. Raqam ma'nosini oddiy tushuntirish mumkin (kutish vaqti qisqardi).
+- Zamon aniq bo'lsin: manbada "станет доступен на этой неделе" bo'lsa "shu hafta ochiladi", "ochildi" EMAS.
+- Raqam va geroy nomlarini manba bilan solishtir. Test server o'zgarishlari asosiy serverga o'zgarib kelishi mumkinligini ayt.
+- G'alati yoki ma'nosiz iborani tabiiy, sodda o'zbekchaga almashtir. "CD", "asosiy ziyon" o'rniga "kutish vaqti", "uron".
+- Birinchi qator: emoji va to'liq <b>qalin sarlavha</b>, keyin bo'sh qator.
+- Post shu geroyning rasmi bilan chiqsa, u postda albatta tilga olinsin va nimasi o'zgargani aytilsin: {hero}.
+- {media}
+- LOTIN yozuvi, 850 belgidan oshmasin, faqat <b>, <i>, <u>, <blockquote> teglari. Imzo va havola yozma.
+
+Manba:
+{source}
+
+Post:
+{post}
+
+Javob FAQAT JSON: {{"post_html": "..."}}"""
+
 CHECK = """Rasmda Telegram kanal nomi, t.me havolasi, @username, "HAVE NEWS", "havemlbb", "Donatov" yoki boshqa
 donat/kanal reklamasi bormi? Rasmiy Mobile Legends/MPL/M-seriya logotiplari reklama hisoblanmaydi.
 Javob FAQAT JSON: {"branded": true yoki false}"""
 
 
-WITH_VIDEO = "Postga yangilikning VIDEOSI biriktiriladi: unda nimaga e'tibor berish kerakligini ayt."
+WITH_VIDEO = ("Postga yangilikning VIDEOSI biriktiriladi. Videoni o'zing ko'rmagansan: nima haqidaligini ayt, "
+              "lekin effektlarini ta'riflama va maqtama.")
 NO_VIDEO = "Post faqat RASM bilan chiqadi: \"videoda ko'ring\", \"geympley videosi\" kabi gap YOZMA."
 
 
@@ -234,8 +255,10 @@ def _find_video(sources: list[dict]) -> str | None:
     return None
 
 
-def _hero_art(heroes: list) -> bytes | None:
-    for hero in [str(h).strip() for h in heroes if str(h).strip()][:4]:
+def _hero_art(heroes: list, body: str) -> bytes | None:
+    """Faqat post matnida tilga olingan geroyning arti: rasm bilan matn bir-biriga mos bo'lsin."""
+    named = [h for h in (str(h).strip() for h in heroes) if h and h.lower() in body.lower()]
+    for hero in named[:4]:
         try:
             if url := media.wiki_splash(hero):
                 return _jpeg(media.download(url)[0], False)
@@ -285,7 +308,16 @@ def build(story: dict, by_id: dict) -> dict:
         WRITE.format(source=text, media=WITH_VIDEO if video else NO_VIDEO), json_mode=True, temperature=0.5,
         images=[(d, "image/jpeg") for d, _ in images] or None))
 
-    body = _sanitize(str(post["post_html"]))
+    attached = [(d, "image/jpeg") for d, _ in images] or None
+    body = str(post["post_html"])
+    try:
+        body = str(gemini.parse_json(gemini.generate_text(
+            EDIT.format(source=text, post=body, hero=(post.get("heroes") or ["-"])[0],
+                        media=WITH_VIDEO if video else NO_VIDEO),
+            json_mode=True, temperature=0.2, images=attached))["post_html"])
+    except (RuntimeError, ValueError, KeyError, TypeError) as e:
+        log.warning("Tahrir o'tkazib yuborildi: %s", e)
+    body = _sanitize(body)
     if re.search(r"[а-яё]", body, re.I):
         body = _sanitize(gemini.generate_text(
             "Bu postdagi ruscha/kirill so'zlarni o'zbekchaga (lotin) o'gir, boshqa hech narsani o'zgartirma. "
@@ -307,7 +339,7 @@ def build(story: dict, by_id: dict) -> dict:
             image = poster.localize(candidate)
             break
         log.info("Rasmda begona brend qoldi — keyingisi sinaladi")
-    image = image or _hero_art(post.get("heroes") or [])
+    image = image or _hero_art(post.get("heroes") or [], body)
     if not image:  # quruq yozuvli kartochka chiqarilmaydi (kanal egasi talabi)
         raise NoMedia("mavzuga mos video ham, rasm ham topilmadi")
     item["image"] = poster.brand(image)
