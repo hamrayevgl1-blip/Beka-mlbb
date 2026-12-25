@@ -41,6 +41,10 @@ def _clean_text(fragment: str) -> str:
     return "\n".join(ln for ln in text.splitlines() if not bad.search(ln)).strip()
 
 
+# mayda xabarlar (kanal egasi: "yoqmadi, mayda yangilik"): konsept-artlar, oboylar, avatar ikonkalari
+MINOR = re.compile(r"концепт|\bобои\b|\bобоев\b|иконк[аиу]\w* аватар", re.I)
+
+
 def fetch(channel: str) -> list[dict]:
     r = requests.get(f"https://t.me/s/{channel}", timeout=60, headers={"User-Agent": "Mozilla/5.0"})
     r.raise_for_status()
@@ -55,7 +59,7 @@ def fetch(channel: str) -> list[dict]:
         has_video = "tgme_widget_message_video_player" in block or "tgme_widget_message_video_thumb" in block
         thumb = re.search(r"tgme_widget_message_video_thumb[^>]*background-image:url\('([^']+)'\)", block)
         text = _clean_text(body.group(1)) if body else ""
-        if text and not re.search(r"розыгр|раздач|конкурс|участвовать|победител|donatov", text, re.I):
+        if text and not MINOR.search(text) and not re.search(r"розыгр|раздач|конкурс|участвовать|победител|donatov", text, re.I):
             posts.append({"id": f"{channel}/{pid.group(1)}", "channel": channel, "text": text[:2500],
                           "images": images[:4], "video": has_video, "thumb": thumb.group(1) if thumb else None,
                           "date": datetime.fromisoformat(date.group(1))})
@@ -83,9 +87,10 @@ O'yinchiga qiziq har qanday o'yin yangiligini tanla. Kanal tirik turishi kerak: 
 bo'lishi shart emas.
 importance shkalasi:
   9-10: yirik event, kollaboratsiya, battle pass, M-seriya, katta patch, yangi rejim, yangi/qayta ishlangan geroy;
-  7-8: yangi skin yoki skin konseptlari (ayniqsa otryad skinlari), skin beriladigan event, o'yindagi yangi funksiya;
+  7-8: o'yinga chiqadigan yangi skin (geympleyi, sanasi yoki eventi ma'lum), skin beriladigan event, o'yindagi yangi funksiya;
   5-6: xarita yoki grafika o'zgarishi, auksion yangiliklari.
-TASHLAMA: meta tahlili, ban/pick/win statistikasi va toplar, Hirara haqidagi har qanday post,konkurs/rozigrish va ularning g'oliblari, reklama, donat, mem, savol-so'rovnoma, muallif (fan) artlari
+TASHLAMA: mayda xabarlar — skin konseptlari va so'rovnoma rasmlari, oboylar, ikonkalar; aniq fakti yo'q
+"kutilmoqda" xabarlari; meta tahlili, ban/pick/win statistikasi va toplar, Hirara haqidagi har qanday post,konkurs/rozigrish va ularning g'oliblari, reklama, donat, mem, savol-so'rovnoma, muallif (fan) artlari
 va hikoyalari, faqat emoji/ikonka/oblachko haqidagi post, o'yin qoidalari eslatmasi.
 
 Bir xil yangilikka tegishli postlarni (ikkala kanaldan ham) bitta "story" qilib birlashtir.
