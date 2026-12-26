@@ -35,7 +35,8 @@
   "legendsmobile_ru/5372",
   "Have_Mlbb/4960",
   "legendsmobile_ru/5374",
-  "legendsmobile_ru/5375"
+  "legendsmobile_ru/5375",
+  "Have_Mlbb/4970"
  ],
  "published": [
   {
@@ -65,6 +66,10 @@
   {
    "date": "2026-12-25",
    "topic": "Xavier uchun yangi Legend skin geympleyi"
+  },
+  {
+   "date": "2026-12-26",
+   "topic": "Vale modeli vizual yangilanishi"
   }
  ]
 }
