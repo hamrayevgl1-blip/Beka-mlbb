@@ -36,7 +36,8 @@
   "Have_Mlbb/4960",
   "legendsmobile_ru/5374",
   "legendsmobile_ru/5375",
-  "Have_Mlbb/4970"
+  "Have_Mlbb/4970",
+  "Have_Mlbb/4971"
  ],
  "published": [
   {
@@ -70,6 +71,10 @@
   {
    "date": "2026-12-26",
    "topic": "Vale modeli vizual yangilanishi"
+  },
+  {
+   "date": "2026-12-27",
+   "topic": "8 o'yinchiga mo'ljallangan yangi Sumo mini-o'yini kutilmoqda"
   }
  ]
 }
