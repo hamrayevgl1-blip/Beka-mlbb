@@ -39,7 +39,8 @@
   "Have_Mlbb/4970",
   "Have_Mlbb/4971",
   "legendsmobile_ru/5377",
-  "Have_Mlbb/4976"
+  "Have_Mlbb/4976",
+  "legendsmobile_ru/5390"
  ],
  "published": [
   {
@@ -81,6 +82,10 @@
   {
    "date": "2026-12-28",
    "topic": "Yangi geroy Vestia qobiliyatlari va artlari"
+  },
+  {
+   "date": "2026-12-28",
+   "topic": "M8 eventi bo'yicha qo'llanma: pass narxlari va 3 ta bepul skin"
   }
  ]
 }
