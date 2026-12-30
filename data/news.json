@@ -43,7 +43,9 @@
   "legendsmobile_ru/5390",
   "legendsmobile_ru/5400",
   "Have_Mlbb/4983",
-  "Have_Mlbb/4984"
+  "Have_Mlbb/4984",
+  "legendsmobile_ru/5408",
+  "Have_Mlbb/4995"
  ],
  "published": [
   {
@@ -89,6 +91,10 @@
   {
    "date": "2026-12-28",
    "topic": "M8 eventi bo'yicha qo'llanma: pass narxlari va 3 ta bepul skin"
+  },
+  {
+   "date": "2026-12-30",
+   "topic": "Yanvar oyi voqealari tizeri va KOF kollaboratsiyasining rasman qaytishi"
   }
  ]
 }
