@@ -45,7 +45,10 @@
   "Have_Mlbb/4983",
   "Have_Mlbb/4984",
   "legendsmobile_ru/5408",
-  "Have_Mlbb/4995"
+  "Have_Mlbb/4995",
+  "legendsmobile_ru/5409",
+  "legendsmobile_ru/5410",
+  "Have_Mlbb/4996"
  ],
  "published": [
   {
@@ -95,6 +98,10 @@
   {
    "date": "2026-12-30",
    "topic": "Yanvar oyi voqealari tizeri va KOF kollaboratsiyasining rasman qaytishi"
+  },
+  {
+   "date": "2026-12-30",
+   "topic": "Fevral oyidagi Collector skinlarining dastlabki sovrin jamg'armasi"
   }
  ]
 }
