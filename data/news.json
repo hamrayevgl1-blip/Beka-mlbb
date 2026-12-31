@@ -48,7 +48,8 @@
   "Have_Mlbb/4995",
   "legendsmobile_ru/5409",
   "legendsmobile_ru/5410",
-  "Have_Mlbb/4996"
+  "Have_Mlbb/4996",
+  "legendsmobile_ru/5411"
  ],
  "published": [
   {
@@ -102,6 +103,10 @@
   {
    "date": "2026-12-30",
    "topic": "Fevral oyidagi Collector skinlarining dastlabki sovrin jamg'armasi"
+  },
+  {
+   "date": "2026-12-31",
+   "topic": "Golden Month eventi tafsilotlari va mukofotlari"
   }
  ]
 }
