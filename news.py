@@ -594,8 +594,28 @@ def approve(item: dict, rebuild) -> dict | None:
     return result
 
 
+def _replace_text(text: str, entities: list, pairs: list) -> tuple[str, list]:
+    """Matndagi bo'lakni almashtiradi, qalin yozuv va havolalarning joyini (UTF-16) mos ravishda suradi."""
+    size = lambda t: len(t.encode("utf-16-le")) // 2
+    entities = [dict(e) for e in entities]
+    for old, new in pairs:
+        if old not in text:
+            raise RuntimeError(f"matnda topilmadi: {old}")
+        pos = 0
+        while (i := text.find(old, pos)) >= 0:
+            start, end, delta = size(text[:i]), size(text[:i + len(old)]), size(new) - size(old)
+            for e in entities:
+                if e["offset"] >= end:
+                    e["offset"] += delta
+                elif e["offset"] <= start and e["offset"] + e["length"] >= end:
+                    e["length"] += delta
+            text = text[:i] + new + text[i + len(old):]
+            pos = i + len(new)
+    return text, entities
+
+
 def fix_image(name: str, dry_run: bool) -> None:
-    """Kanaldagi postning faqat rasmini outbox/NOM.jpg ga almashtiradi, matni o'zgarmaydi.
+    """Kanaldagi postning rasmini outbox/NOM.jpg ga almashtiradi; matni faqat "replace": [[eski, yangi]] bo'lsa o'zgaradi.
     outbox/NOM.json: {"from": 1131, "to": 1136, "contains": "matndagi so'z"}; aynan bitta post mos kelishi shart."""
     base = ROOT / "outbox" / name
     meta = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
@@ -616,10 +636,11 @@ def fix_image(name: str, dry_run: bool) -> None:
         raise RuntimeError(f"aynan bitta post kerak edi, topildi: {[n for n, _ in found]}")
     number, msg = found[0]
     log.info("Tuzatiladigan post: %d, eski rasm: %s", number, msg["photo"][-1]["file_id"])
+    caption, entities = _replace_text(msg["caption"], msg.get("caption_entities") or [], meta.get("replace") or [])
+    log.info("Yangi matn: %s", caption)
     if dry_run:
         return
-    new = {"type": "photo", "media": "attach://photo", "caption": msg["caption"],
-           "caption_entities": msg.get("caption_entities") or []}
+    new = {"type": "photo", "media": "attach://photo", "caption": caption, "caption_entities": entities}
     telegram._api("editMessageMedia", {"chat_id": settings.CHANNEL_ID, "message_id": number, "media": json.dumps(new)},
                   {"photo": ("news.jpg", base.with_suffix(".jpg").read_bytes())})
     log.info("Rasm almashtirildi: %d", number)
