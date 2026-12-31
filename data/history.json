@@ -341,5 +341,13 @@
     "score": 9,
     "published": true,
     "message_id": 1130
+  },
+  {
+    "date": "2026-12-31",
+    "kind": "item",
+    "topic": "Winter Crown",
+    "score": 9,
+    "published": true,
+    "message_id": 1135
   }
 ]
