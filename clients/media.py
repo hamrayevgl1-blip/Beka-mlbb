@@ -115,6 +115,20 @@ def wiki_splash(name: str) -> str | None:
     return best["url"] if best else None
 
 
+def wiki_skin(hero: str, skin: str) -> str | None:
+    """Aynan shu skinning arti: fayl nomida skinning to'liq nomi bo'lishi shart, o'xshashi olinmaydi."""
+    d = _wiki(action="query", list="allimages", aiprefix=hero.replace(" ", "_"), ailimit=500, aiprop="url|size")
+    want = slug(skin)
+    hits = [im for im in d.get("query", {}).get("allimages", [])
+            if im["name"].lower().endswith(IMAGE_EXT) and f"-{want}-" in f"-{slug(im['name'].rsplit('.', 1)[0])}-"
+            and min(im.get("width", 0), im.get("height", 0)) >= 500 and im["width"] + im["height"] <= 9000]
+    if not want or not hits:
+        return None
+    best = max(hits, key=lambda im: (im["width"] > im["height"], im["width"]))
+    log.info("Wiki skin: %s (%dx%d)", best["name"], best["width"], best["height"])
+    return best["url"]
+
+
 def wiki_page_image(name: str) -> str | None:
     """Wiki sahifasining asosiy rasmi (predmet ikonkasi, geroy portreti) URL i."""
     url = wiki_best_image(name)

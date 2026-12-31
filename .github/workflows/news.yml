@@ -21,6 +21,14 @@ on:
         description: "Yangilanish rubrikasi (update.py)"
         type: boolean
         default: false
+      ids:
+        description: "Sinov: faqat shu manba postlar (kanal/1+kanal/2,kanal/3)"
+        type: string
+        default: ""
+      fix:
+        description: "Kanaldagi post rasmini outbox/NOM.jpg ga almashtirish"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -50,13 +58,17 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           SEND: ${{ inputs.send }}
           UPDATE: ${{ inputs.update }}
+          IDS: ${{ inputs.ids }}
+          FIX: ${{ inputs.fix }}
         run: |
-          if [ "$UPDATE" = "true" ]; then
+          if [ -n "$FIX" ]; then
+            if [ "$DRY_RUN" = "true" ]; then python news.py --fix "$FIX" --dry-run; else python news.py --fix "$FIX"; fi
+          elif [ "$UPDATE" = "true" ]; then
             if [ "$DRY_RUN" = "true" ]; then python update.py --dry-run; else python update.py; fi
           elif [ -n "$SEND" ]; then
             python news.py --send "$SEND"
           elif [ "$DRY_RUN" = "true" ]; then
-            python news.py --dry-run --max 4
+            python news.py --dry-run --max 4 --ids "$IDS"
           else
             python news.py
           fi

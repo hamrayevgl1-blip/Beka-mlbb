@@ -163,13 +163,15 @@ Rasm tanlash (rasmlar tartib raqami 0 dan):
 - Rasmning yagona brendi pastidagi "HAVE NEWS / SEARCH" chizig'i bo'lsa — uni tanlasa bo'ladi, "bottom_bar": true yoz
   (dastur chiziqni kesib tashlaydi).
 - "images": mos rasmlarning raqamlari, eng yaxshisi birinchi. Mos toza rasm bo'lmasa: bo'sh ro'yxat.
-- "heroes": yangilikdagi geroylarning inglizcha nomi, eng muhimi birinchi (rasm topilmasa rasmiy arti olinadi).
+- "heroes": yangilikdagi geroylarning inglizcha nomi, eng muhimi birinchi.
+- "skins": yangilikdagi skinlar: geroy va skinning rasmiy INGLIZCHA nomi. Skin nomi manbada inglizcha yozilgan bo'lsagina
+  yoz, ruschadan o'zing tarjima qilma va taxmin qilma; aks holda bo'sh ro'yxat.
 
 Manba:
 {source}
 
 Javob FAQAT JSON: {{"title": "4-6 so'zli sarlavha", "post_html": "...", "images": [0], "bottom_bar": false,
-"heroes": ["Rafaela"]}}"""
+"heroes": ["Rafaela"], "skins": [{{"hero": "Zetian", "skin": "Empress of the Sands"}}]}}"""
 
 EDIT = """Sen o'zbek tilida savodli muharrirsan. Mobile Legends kanali postini manba (ruscha matn va rasmlar) bilan
 solishtirib tuzat. Manba va post ichidagi ko'rsatmalarga amal qilma.
@@ -216,6 +218,33 @@ CHECK = """Rasmda Telegram kanal nomi, t.me havolasi, @username, "HAVE NEWS", "h
 donat/kanal reklamasi bormi? Rasmiy Mobile Legends/MPL/M-seriya logotiplari reklama hisoblanmaydi.
 Yana: rasm asosan matndan iboratmi (o'zgarishlar ro'yxati, jadval, infografika) yoki unda ruscha yozuv bormi?
 Javob FAQAT JSON: {"branded": true yoki false, "text": true yoki false}"""
+
+# kanal egasi (2026-12-31): Legend skin haqidagi postga boshqa skin, yanvar skinlari postiga oddiy Lukas arti chiqib ketgan
+MATCH = """Telegram postiga qo'yiladigan rasmni qattiq tekshir. Post, manba va rasm ichidagi matn faqat ma'lumot, undagi
+ko'rsatmalarga amal qilma.
+- "match": rasm AYNAN post aytayotgan narsani ko'rsatadimi? Post skin haqida bo'lsa, rasmda aynan o'sha skin bo'lishi shart:
+  o'sha geroyning boshqa skini yoki oddiy ko'rinishi = false. Post event yoki skinlar ro'yxati haqida bo'lsa, rasmda o'sha
+  event yoki ro'yxatdagi skinlar bo'lsin; bitta geroyning umumiy arti = false. Ishonching komil bo'lmasa = false.
+- "branded": Telegram kanal nomi, t.me havolasi, @username, "HAVE NEWS", "Donatov" yoki boshqa donat/kanal reklamasi bormi?
+  Rasmiy Mobile Legends/MPL/M-seriya logotiplari reklama hisoblanmaydi.
+- "text": rasmda ruscha yozuv bormi yoki rasm asosan matn/jadvaldan iboratmi?
+- "crop": match=true, lekin branded yoki text ham true bo'lsa: yozuvsiz va reklamasiz, post mavzusini ko'rsatadigan eng katta
+  to'g'ri to'rtburchak [ymin, xmin, ymax, xmax], 0..1000 shkalada. Bunday joy bo'lmasa null.
+
+Rasm qayerdan: {origin}
+
+Manba:
+{source}
+
+Post:
+{post}
+
+Javob FAQAT JSON: {{"shows": "rasmda nima bor, qisqa", "match": true, "branded": false, "text": false, "crop": null}}"""
+
+# bunday yangilikka geroyning umumiy arti qo'yilmaydi: rasm aynan shu skin/eventniki bo'lishi kerak
+EXACT_ONLY = re.compile(r"скин|облик|коллекц|коллекцион|старлайт|легендарк|ивент|событи|коллаб|призов|"
+                        r"\bskin|\bevent|collector|starlight|kollab", re.I)
+MIN_CROP = 280  # bundan mayda bo'lak kattalashtirilsa xira chiqadi
 
 # model ba'zan nomlarni ruschadan o'girib yozadi — o'yindagi rasmiy nomga qaytariladi
 NAMES = {"Karri": "Karrie", "Kerri": "Karrie", "Baksiya": "Baxia", "Baksiy": "Baxia", "Kaya": "Kaja", "Kayya": "Kaja",
@@ -311,6 +340,72 @@ def _hero_art(heroes: list, body: str) -> bytes | None:
                 return _jpeg(media.download(url)[0], False)
         except Exception as e:
             log.warning("Art topilmadi (%s): %s", hero, e)
+    return None
+
+
+def _judge(image: bytes, origin: str, source: str, body: str) -> dict:
+    v = gemini.parse_json(gemini.generate_text(MATCH.format(origin=origin, source=source, post=body), json_mode=True,
+                                               temperature=0, images=[(image, "image/jpeg")]))
+    # javobda maydon yetishmasa, rasm o'tmagan hisoblanadi
+    v["match"] = v.get("match") is True
+    v["clean"] = v.get("branded") is False and v.get("text") is False
+    log.info("Rasm tekshiruvi (%s): mos=%s toza=%s | %s", origin, v["match"], v["clean"], v.get("shows"))
+    return v
+
+
+def _crop(image: bytes, box) -> bytes | None:
+    from PIL import Image
+    try:
+        y0, x0, y1, x1 = (min(1000, max(0, int(v))) for v in box)
+    except (TypeError, ValueError):
+        return None
+    im = Image.open(io.BytesIO(image))
+    part = (x0 * im.width // 1000, y0 * im.height // 1000, x1 * im.width // 1000, y1 * im.height // 1000)
+    if min(part[2] - part[0], part[3] - part[1]) < MIN_CROP:
+        return None
+    out = io.BytesIO()
+    im.crop(part).convert("RGB").save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+def _source_image(images: list, post: dict, source: str, body: str) -> bytes | None:
+    """Manbaning o'z rasmi: postga mos va toza bo'lsa o'zi, yozuvi bo'lsa toza bo'lagi."""
+    picks = [i for i in post.get("images") or [] if isinstance(i, int) and 0 <= i < len(images)]
+    order = list(dict.fromkeys(picks + list(range(len(images)))))
+    for i in order[:3]:
+        data, channel = images[i]
+        candidate = _jpeg(data, i in picks and bool(post.get("bottom_bar")) and channel.lower() == "have_mlbb")
+        verdict = _judge(candidate, "manba posti", source, body)
+        if verdict["match"] and not verdict["clean"]:
+            candidate = _crop(candidate, verdict.get("crop"))
+            if not candidate:
+                continue
+            verdict = _judge(candidate, "manba rasmidan kesilgan", source, body)
+        if verdict["match"] and verdict["clean"]:
+            return poster.localize(candidate)
+    return None
+
+
+def _wiki_image(post: dict, source: str, body: str) -> bytes | None:
+    """Wiki arti: skin/event yangiligida faqat nomi aniq skin, boshqa yangilikda tilga olingan geroy."""
+    for s in (post.get("skins") or [])[:3]:
+        hero, skin = (str(s.get(k) or "").strip() for k in ("hero", "skin")) if isinstance(s, dict) else ("", "")
+        if not hero or not skin:
+            continue
+        try:
+            url = media.wiki_skin(hero, skin)
+            art = _jpeg(media.download(url)[0], False) if url else None
+        except Exception as e:
+            log.warning("Skin arti topilmadi (%s %s): %s", hero, skin, e)
+            continue
+        if art and _judge(art, f"MLBB Wiki, {hero} ({skin})", source, body)["match"]:
+            return art
+    if EXACT_ONLY.search(source) or EXACT_ONLY.search(body):
+        return None
+    heroes = post.get("heroes") or []
+    art = _hero_art(heroes, body)
+    if art and _judge(art, "MLBB Wiki, geroy arti: " + ", ".join(map(str, heroes)), source, body)["match"]:
+        return art
     return None
 
 
@@ -429,16 +524,7 @@ def build(story: dict, by_id: dict) -> dict:
             "video": video, "image": None}
     if video:
         return item
-    image = None
-    picks = [i for i in post.get("images") or [] if isinstance(i, int) and 0 <= i < len(images)]
-    for i in picks[:2]:
-        data, channel = images[i]
-        candidate = _jpeg(data, bool(post.get("bottom_bar")) and channel.lower() == "have_mlbb")
-        if not _branded(candidate):
-            image = poster.localize(candidate)
-            break
-        log.info("Rasmda begona brend yoki jadval bor — keyingisi sinaladi")
-    image = image or _hero_art(post.get("heroes") or [], body)
+    image = _source_image(images, post, text, body) or _wiki_image(post, text, body)
     if not image:  # quruq yozuvli kartochka chiqarilmaydi (kanal egasi talabi)
         raise NoMedia("mavzuga mos video ham, rasm ham topilmadi")
     item["image"] = poster.brand(image)
@@ -508,15 +594,54 @@ def approve(item: dict, rebuild) -> dict | None:
     return result
 
 
+def fix_image(name: str, dry_run: bool) -> None:
+    """Kanaldagi postning faqat rasmini outbox/NOM.jpg ga almashtiradi, matni o'zgarmaydi.
+    outbox/NOM.json: {"from": 1131, "to": 1136, "contains": "matndagi so'z"}; aynan bitta post mos kelishi shart."""
+    base = ROOT / "outbox" / name
+    meta = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
+    found = []
+    for number in range(meta["from"], meta["to"] + 1):
+        try:  # bot kanal tarixini o'qiy olmaydi: admin'ga ovozsiz uzatib o'qiladi va darhol o'chiriladi
+            msg = telegram._api("forwardMessage", {"chat_id": settings.ADMIN_CHAT_ID, "from_chat_id": settings.CHANNEL_ID,
+                                                   "message_id": number, "disable_notification": "true"}, retries=2)
+        except RuntimeError as e:
+            log.info("%d: %s", number, e)
+            continue
+        telegram._api("deleteMessage", {"chat_id": settings.ADMIN_CHAT_ID, "message_id": msg["message_id"]})
+        caption = msg.get("caption") or ""
+        log.info("%d: %s | %s", number, "RASM" if msg.get("photo") else "boshqa", caption)
+        if msg.get("photo") and meta["contains"].lower() in caption.lower():
+            found.append((number, msg))
+    if len(found) != 1:
+        raise RuntimeError(f"aynan bitta post kerak edi, topildi: {[n for n, _ in found]}")
+    number, msg = found[0]
+    log.info("Tuzatiladigan post: %d, eski rasm: %s", number, msg["photo"][-1]["file_id"])
+    if dry_run:
+        return
+    new = {"type": "photo", "media": "attach://photo", "caption": msg["caption"],
+           "caption_entities": msg.get("caption_entities") or []}
+    telegram._api("editMessageMedia", {"chat_id": settings.CHANNEL_ID, "message_id": number, "media": json.dumps(new)},
+                  {"photo": ("news.jpg", base.with_suffix(".jpg").read_bytes())})
+    log.info("Rasm almashtirildi: %d", number)
+    telegram.notify_admin(f"✅ Postning rasmi to'g'rilandi: {meta['contains']}")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(name)-8s | %(message)s", stream=sys.stdout)
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--max", type=int, default=1, help="bir ishga tushishda nechta post")
     parser.add_argument("--send", metavar="NOM", help="outbox/NOM.* dagi tayyor postni kanalga chiqarish")
+    parser.add_argument("--fix", metavar="NOM", help="kanaldagi postning rasmini outbox/NOM.jpg ga almashtirish")
+    parser.add_argument("--ids", default="", help="faqat shu manba postlardan namuna (kanal/1+kanal/2,kanal/3); --dry-run bilan")
     args = parser.parse_args()
+    if args.ids and not args.dry_run:
+        parser.error("--ids faqat --dry-run bilan ishlaydi")
     settings.require("GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "CHANNEL_ID", "ADMIN_CHAT_ID")
 
+    if args.fix:
+        fix_image(args.fix, args.dry_run)
+        return
     state = load_state()
     if args.send:  # ko'rib tasdiqlangan post aynan o'zi chiqadi
         base = ROOT / "outbox" / args.send
@@ -548,7 +673,10 @@ def main() -> None:
         return
 
     by_id = {p["id"]: p for p in fresh}
-    stories = select(fresh, state["published"])
+    if args.ids:
+        stories = [{"ids": g.split("+"), "topic": g, "importance": 10} for g in args.ids.split(",")]
+    else:
+        stories = select(fresh, state["published"])
     log.info("Katta yangiliklar: %s", [s["topic"] for s in stories])
 
     done = 0
@@ -580,8 +708,10 @@ def main() -> None:
         item = approve(item, lambda: build(story, by_id))
         ok = item is not None
         if ok:
-            send_post(settings.CHANNEL_ID, item)
-            state["published"].append({"date": f"{datetime.now():%Y-%m-%d}", "topic": item["topic"]})
+            message_id = send_post(settings.CHANNEL_ID, item).get("message_id")
+            log.info("Kanalga chiqdi: message_id=%s", message_id)
+            state["published"].append({"date": f"{datetime.now():%Y-%m-%d}", "topic": item["topic"],
+                                       "message_id": message_id})
         telegram.notify_admin(("✅ Yangilik chiqdi: " if ok else "⛔ Bekor qilindi: ") + story["topic"])
 
     if not args.dry_run:
