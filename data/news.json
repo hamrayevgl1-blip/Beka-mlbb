@@ -59,7 +59,8 @@
   "legendsmobile_ru/5429",
   "Have_Mlbb/4997",
   "Have_Mlbb/4998",
-  "Have_Mlbb/4999"
+  "Have_Mlbb/4999",
+  "Have_Mlbb/5004"
  ],
  "published": [
   {
@@ -117,6 +118,11 @@
   {
    "date": "2026-12-31",
    "topic": "Golden Month eventi tafsilotlari va mukofotlari"
+  },
+  {
+   "date": "2027-01-01",
+   "topic": "Test serverda 2.2.46 patch: Popol va Kupa o'zgarishlari",
+   "message_id": 1140
   }
  ]
 }
