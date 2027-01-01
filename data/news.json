@@ -60,7 +60,12 @@
   "Have_Mlbb/4997",
   "Have_Mlbb/4998",
   "Have_Mlbb/4999",
-  "Have_Mlbb/5004"
+  "Have_Mlbb/5004",
+  "legendsmobile_ru/5430",
+  "legendsmobile_ru/5432",
+  "legendsmobile_ru/5434",
+  "Have_Mlbb/5008",
+  "Have_Mlbb/5011"
  ],
  "published": [
   {
@@ -123,6 +128,11 @@
    "date": "2027-01-01",
    "topic": "Test serverda 2.2.46 patch: Popol va Kupa o'zgarishlari",
    "message_id": 1140
+  },
+  {
+   "date": "2027-01-01",
+   "topic": "KOF kollaboratsiyasining qaytish sanasi va bilet fazalari jadvali",
+   "message_id": 1141
   }
  ]
 }
